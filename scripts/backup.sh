@@ -28,6 +28,11 @@ faltan=()
 [ -n "${SUPABASE_DB_URL:-}" ]       || faltan+=("SUPABASE_DB_URL")
 [ -n "${BACKUP_GPG_PASSPHRASE:-}" ] || faltan+=("BACKUP_GPG_PASSPHRASE")
 [ -n "${BACKUP_S3_DEST:-}" ]        || faltan+=("BACKUP_S3_DEST")
+# R2 sin endpoint no falla al validar: aws-cli se va a amazonaws.com y truena
+# hasta la subida, con el volcado ya hecho. Mejor saberlo aquí.
+[ -n "${BACKUP_S3_ENDPOINT:-}" ]    || faltan+=("BACKUP_S3_ENDPOINT")
+[ -n "${AWS_ACCESS_KEY_ID:-}" ]     || faltan+=("AWS_ACCESS_KEY_ID")
+[ -n "${AWS_SECRET_ACCESS_KEY:-}" ] || faltan+=("AWS_SECRET_ACCESS_KEY")
 
 if [ ${#faltan[@]} -gt 0 ]; then
   echo "::error::Faltan secretos: ${faltan[*]}"

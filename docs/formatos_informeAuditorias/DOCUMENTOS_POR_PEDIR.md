@@ -13,6 +13,12 @@
 > del cliente ni va a estarlo** — es de Summit. La **quinta tanda** (cliente 02)
 > resolvió seis de las doce; quedan **cinco pendientes y seis preguntas**.
 
+> ⚠️ **Fase 06 (23 sep 2026): lo que se pide para esta fase NO está aquí**, está
+> en [`../15_INSUMOS_FASE_06.md`](../15_INSUMOS_FASE_06.md). La mayoría de sus
+> formatos **ya llegaron** en las tandas cuarta y quinta; lo que falta son dos
+> documentos, la identidad visual, el material comercial y financiero de Summit,
+> y decisiones.
+
 ---
 
 ## Cómo leer esta lista

@@ -58,6 +58,8 @@ en [`../guias/`](../guias/00_INDICE_INFRAESTRUCTURA.md).
 | 11 | [Tareas del cliente](11_TAREAS_DEL_CLIENTE.md) | Lo que se **captura dentro de la app** para poder empezar a usarla, paso a paso y con la navegación de cada pantalla |
 | 12 | [Guía de pruebas](12_GUIA_DE_PRUEBAS.md) | **Qué probar**, para el equipo de Summit: los recorridos, lo que todavía no existe y las pruebas negativas |
 | 13 | [Especificación F05·B1 y B2](13_ESPECIFICACION_F05_B1_B2.md) | **Cómo se implementan** la matriz de obligaciones y los vencimientos: DDL, reglas, RPC, pantallas, migración y sus comprobaciones |
+| 14 | [Especificación F05·B3](14_ESPECIFICACION_F05_B3.md) | Capacitación: lo construido con las cuatro respuestas de Summit sobre el DC-3 |
+| 15 | [Insumos de la Fase 06](15_INSUMOS_FASE_06.md) | **Qué pedirle a Summit** para terminar la Fase 06: lo que ya tenemos, lo que falta, las decisiones con su código, el guion de cuatro sesiones y el mensaje para WhatsApp |
 
 ---
 

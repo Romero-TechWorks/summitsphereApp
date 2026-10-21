@@ -1434,7 +1434,11 @@ WhatsApp.
 - Catálogo de plantillas en código + configuración por firma en `config_firma`.
 - Entregables imprimibles: informe de auditoría, informe mensual de avance, matriz
   de requisitos, lista maestra de documentos, matriz de aplicabilidad NOM, plan de
-  acción, constancia DC-3, acta de revisión por la dirección.
+  acción, ~~constancia DC-3~~, acta de revisión por la dirección, **informe de
+  levantamiento STPS** (el pendiente de F05·B1).
+  ⚠️ **La constancia DC-3 salió de la lista** el 23 sep 2026: Summit no la emite
+  (`F03`). Lo que falta para cada reporte, en
+  [`15_INSUMOS_FASE_06.md`](15_INSUMOS_FASE_06.md) §2.
 - Con la identidad de Summit: la esfera, la paleta, la tipografía.
 
 ## F06·B3 — Administración de la firma
@@ -1495,9 +1499,19 @@ proyectos, documentos, hallazgos, acciones y obligaciones. Por **prefijo**
 
 ### Tareas del dueño — Fase 06
 
-`G01` Aportar los formatos oficiales de los entregables de la firma. `G02` Definir
-qué ve exactamente el cliente en el portal (es una decisión comercial, no
-técnica). `G03` Si se enciende facturación: contratar el PAC y cargar el CSD.
+⚠️ **Replanteadas el 23 sep 2026 en
+[`15_INSUMOS_FASE_06.md`](15_INSUMOS_FASE_06.md)**, que es la hoja para las
+sesiones con Summit.
+
+`G00` ✅ Migración del buscador. `G01` Reportes: los formatos **ya llegaron casi
+todos**; faltan un plan de acción y un acta de revisión llena, la identidad
+visual y nueve decisiones —dos de ellas cambian todos los reportes: formato de
+quién y si se retocan en Word—. `G02` Definir qué ve y qué hace el cliente en el
+portal (decisión comercial, ocho puntos) y **conseguir un coordinador real que lo
+pruebe**. `G03` Facturación: primero si la quieren; después PAC y CSD. `G04`
+Revisar la configuración de la firma. `G05` Comercial y finanzas: catálogo de
+servicios, embudo, metas, y **si registran horas por consultor**. `G06` Las
+cuatro sesiones.
 
 ---
 

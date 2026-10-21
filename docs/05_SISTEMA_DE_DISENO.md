@@ -350,6 +350,13 @@ vale para los ocho que llegan con F06·B2:
   el botón no hizo nada.
 - `break-inside: avoid` en cada hallazgo y cada gráfico: uno partido entre dos
   páginas se lee como dos.
+- ⚠️ **Los márgenes van DENTRO del documento, no en `@page`** (30 sep 2026).
+  Con `@page { margin: 16mm 14mm }` el PDF salía pegado al borde en cuanto el
+  diálogo decía «Márgenes: ninguno» o el navegador ignoraba la regla. Ahora
+  `@page` va a cero, los lados son el relleno de `.hoja` y arriba y abajo son el
+  encabezado y el pie de una tabla-marco, que el navegador **repite en cada
+  página** (un `padding` sólo se vería en la primera y la última). Mismos 14 mm
+  a los lados y 16 mm arriba y abajo, con cualquier ajuste del diálogo.
 - **En el teléfono, imprimir es compartir.** Un auditor en una planta no tiene
   impresora: enseña la pantalla y manda el PDF. La plantilla tiene que leerse en
   vertical, no sólo en A4.

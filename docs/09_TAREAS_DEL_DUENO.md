@@ -1112,7 +1112,13 @@ se construyó B3 (`docs/14`):
 
 # FASE 06 · Portal y administración
 
-### `G00` — Aplicar la migración del buscador global · **Bloquea: el buscador de la barra superior** · 📝 **LISTA PARA APLICAR** (23 sep 2026)
+> ⚠️ **Lo que falta de la fase se pide con [`15_INSUMOS_FASE_06.md`](15_INSUMOS_FASE_06.md)**
+> (23 sep 2026): qué ya tenemos, qué falta, las decisiones con su código
+> (`REP-`, `POR-`, `COM-`, `FIN-`, `FAC-`, `BIT-`, `ADM-`), un guion para cuatro
+> sesiones con Summit y el mensaje listo para WhatsApp. Las tareas de abajo son
+> el resumen; **el detalle vive allá**.
+
+### `G00` — Aplicar la migración del buscador global · **Bloquea: el buscador de la barra superior** · ✅ **HECHA** (23 sep 2026)
 
 `20260925120000_buscador_global.sql`, la **vigésima primera**. ⚠️ **Primero la
 migración, después el push**: sin ella el buscador no se rompe, pero con señal
@@ -1140,11 +1146,44 @@ encuentra sus clientes asignados; la cuenta de pruebas sólo la partición demo;
 `anon` ni un enlace sin sesión pueden llamarla. `src/types/database.ts`: **51
 líneas añadidas, ninguna quitada**.
 
-### `G01` — Entregar los formatos de los entregables · **Bloquea: los reportes**
+### `G00b` — Aplicar el arreglo del alta de organizaciones · **Bloquea: dar de alta cualquier cliente** · ✅ **HECHA** (29 sep 2026)
 
-Informe mensual de avance, matriz de requisitos, lista maestra de documentos,
-matriz de aplicabilidad NOM, plan de acción, acta de revisión por la dirección.
-Los que uses hoy.
+`20260929120000_alta_de_organizacion.sql`, la **vigésima segunda**. Sólo recrea
+la política de lectura de `organizaciones`. **No toca ninguna tabla ni los
+tipos.** ✅ Es aditiva. Cómo se aplica: igual que las anteriores. No necesita
+push: el arreglo está entero en la base.
+
+**Qué arregla:** desde `A10` (25 ago 2026), dar de alta un cliente fallaba con
+«new row violates row-level security policy for table "organizaciones"» —
+**en las dos particiones**, la de pruebas y la real—. La pantalla pide la fila
+de vuelta al guardarla, y la política de lectura preguntaba a
+`mis_organizaciones()`, que todavía no ve la fila que se está insertando. El
+encabezado de la migración lo explica entero.
+
+**Comprobado antes de mandártela** (29 sep 2026), con las veintiuna anteriores
+en orden: sin ella, el alta falla para el socio de pruebas y el real; con ella,
+pasan las dos, la real sigue sin ver la demo ni la demo la real, y un consultor
+sigue sin poder dar de alta ni ver nada.
+
+### `G01` — Reportes: dos documentos y nueve decisiones · **Bloquea: los reportes** · 🔄 **REPLANTEADA el 23 sep 2026**
+
+✅ **Los formatos ya llegaron casi todos, sin pedirlos**: el `Template Informe`
+y cuatro informes de César Roel (informe de avance), el `F-SG-18` (revisión por
+la dirección) y el `F-SG-01` (lista maestra) de ATELIER, el `SGI-F-COM-18` y el
+Levantamiento STPS (matriz NOM) y el Análisis de Brechas (matriz de requisitos).
+❌ **La constancia DC-3 sale de la lista**: Summit no la emite (`F03`).
+
+**Lo que falta**, con su código en `docs/15` §2:
+
+- 📄 **Un plan de acción ya entregado** (`REP-4`) y **un acta de revisión por la
+  dirección llena** (`REP-5`). Opcional: un informe de avance de un cliente ISO
+  9001 (`REP-3`).
+- 🔑 **La identidad visual**: logotipo en vector, colores oficiales, tipografía
+  con su licencia y la leyenda de confidencialidad (`REP-10`).
+- ❓ **Dos decisiones que cambian todos los reportes a la vez**: ¿formato y
+  código de Summit o del cliente? (`REP-1`) · ¿los retocan en Word? (`REP-11`).
+- ❓ **Siete más, una por reporte**: `REP-2`, `REP-4`, `REP-5`, `REP-6`, `REP-7`,
+  `REP-8` (el informe de levantamiento que dejó pendiente la Fase 05) y `REP-9`.
 
 ### `G04` — Revisar la configuración de la firma · **Bloquea: nada, pero el membrete sale como esté** · 🆕 (23 sep 2026)
 
@@ -1163,22 +1202,64 @@ Los que uses hoy.
 
 ### `G02` — Decidir qué ve el cliente en el portal · **Bloquea: el portal**
 
-⚠️ **Es una decisión comercial, no técnica.**
+⚠️ **Es una decisión comercial, no técnica.** Ocho puntos en `docs/15` §3, cada
+uno con una propuesta por si no se decide:
 
-Propuesta: avance por norma, hallazgos abiertos con fecha compromiso,
-vencimientos próximos, calendario de visitas, documentos aprobados.
-
-Lo que hay que decidir con cuidado: **¿el cliente ve sus hallazgos abiertos con
-todo su detalle?** Transparencia total genera confianza — y también llamadas del
-director a las 8 de la noche. Es tu llamada.
+- **Qué ve** (`POR-1`) y **con cuánto detalle los hallazgos** (`POR-2`).
+  Transparencia total genera confianza — y también llamadas del director a las
+  8 de la noche. Es tu llamada.
+- **Qué puede hacer** sin cuenta (`POR-3`): subir evidencia, ¿y algo más?
+- **Un enlace por cliente o por persona**, y si caduca (`POR-4`); **por
+  organización o por planta** (`POR-5`).
+- **Quién revisa lo que sube el cliente** y cómo se entera (`POR-6`); **aviso de
+  privacidad** (`POR-7`).
+- 🔑 **Un coordinador de calidad real que lo pruebe** (`POR-8`). ⚠️ **Es el
+  criterio de cierre de la fase**: pídelo con tiempo.
 
 ### `G03` — Si enciendes facturación · **Bloquea: sólo la facturación**
 
-Contratar un PAC autorizado, tramitar el CSD ante el SAT y cargarlo.
+⚠️ **Primero la pregunta** (`FAC-0` en `docs/15` §4.3): ¿facturan desde la app o
+lo sigue haciendo su contador? Si es el contador, esta tarea se cierra sin hacer
+nada y el módulo se queda apagado.
+
+Si es sí: contratar un PAC autorizado, tramitar el CSD ante el SAT y cargarlo, y
+reunir la constancia de situación fiscal de Summit y la de cada cliente, las
+series, las claves del SAT por servicio y si cobran en parcialidades
+(`FAC-1`–`FAC-7`). ⚠️ **El CSD y su contraseña, en persona o por canal cifrado;
+nunca por WhatsApp ni correo.**
 
 ⚠️ **Empieza con las credenciales de prueba.** Con ellas es **imposible** emitir
 una factura fiscal por accidente. Sólo cámbialas a producción cuando hayas emitido
 diez facturas de prueba correctas.
+
+### `G05` — Comercial y finanzas · **Bloquea: metas, embudo y finanzas de `/admin`** · 🆕 (23 sep 2026)
+
+**No tenemos nada de Summit sobre esto todavía.** En `docs/15` §4.1 y §4.2:
+
+- 📄 **El catálogo de servicios** con precios (`COM-1`) — es el **hueco 39**, y
+  además de alimentar el embudo es el interruptor para encender un módulo sólo en
+  los clientes que lo contrataron.
+- 📄 **Cómo llevan hoy prospectos y propuestas** (`COM-3`), **una cotización
+  enviada** (`COM-4`) y **un mes de ingresos y gastos exportado** (`FIN-4`).
+- ❓ Las etapas del embudo (`COM-5`), las metas (`COM-6`), cómo cobran (`FIN-1`),
+  qué cuenta como costo (`FIN-2`) y quién ve finanzas (`FIN-5`).
+- ⚠️ ❓ **¿Registran horas por consultor y cliente?** (`FIN-3`). **Es la decisión
+  que más cambia el alcance**: sin horas hay rentabilidad por cliente, pero no
+  por consultor.
+- 🔑 **Qué servicio tiene contratado cada cliente** (`COM-2`), capturado en la
+  sesión.
+
+### `G06` — Las cuatro sesiones con Summit · **Bloquea: el resto de la fase** · 🆕 (23 sep 2026)
+
+Capacitación · reportes · portal · comercial y finanzas, **en ese orden**. El
+guion de cada una, qué traer, qué preguntar y qué queda capturado al terminar,
+en `docs/15` §5. El mensaje para agendarlas y que lleguen con los archivos está
+en `docs/15` §7.
+
+Aprovecha las mismas sesiones para lo que sigue abierto de antes (`docs/15` §6):
+**de dónde salieron los PDF de las ISO** (`N1`, regla 12), el Anexo A de 27001
+(`N2`), los **códigos de proceso** de ATELIER (`E05`) y la prueba de cierre de la
+Fase 05 en el teléfono.
 
 ---
 

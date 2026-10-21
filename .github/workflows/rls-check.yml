@@ -12,6 +12,9 @@
 #   3. Políticas UPDATE sin WITH CHECK                       → FALLA
 #   4. Tablas de dominio sin columna org_id                  → AVISA
 #   5. Tablas con RLS activo pero sin ninguna política       → AVISA
+#   6. Tablas sin GRANT de SELECT para `authenticated`       → FALLA
+#      (desde el 30 oct 2026 Supabase ya no lo concede solo; sin él la app
+#      recibe «permission denied» — no es fuga, es la app rota)
 #
 # Las tres primeras son fugas. Las dos últimas casi siempre son un descuido,
 # pero tienen excepciones legítimas, así que avisan sin tumbar el job.
@@ -157,6 +160,23 @@ jobs:
             echo "   (audit_logs); casi siempre es una migración a medias."
           else
             echo "   OK."
+          fi
+
+          echo "──────────────────────────────────────────────────────────"
+          echo "6. Tablas sin GRANT para authenticated"
+          # Desde el 30 oct 2026 Supabase deja de dar acceso del Data API a las
+          # tablas nuevas de public. Ver supabase/README.md regla 3.
+          SIN_GRANT="$(psql "$PGURL" -tAX -c "
+            SELECT string_agg(c.relname, ', ' ORDER BY c.relname)
+            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind IN ('r','p')
+              AND NOT has_table_privilege('authenticated', c.oid, 'SELECT');")"
+          if [ -n "$SIN_GRANT" ]; then
+            echo "::error::Tablas sin GRANT SELECT para authenticated: $SIN_GRANT"
+            echo "   La app recibe 'permission denied'. Falta el grant en su migración."
+            FALLO=1
+          else
+            echo "   OK — toda tabla de public es alcanzable por authenticated."
           fi
 
           echo "──────────────────────────────────────────────────────────"

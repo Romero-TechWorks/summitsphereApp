@@ -21,6 +21,17 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
 
 ## Estado actual — lee esto antes de pedir nada
 
+- ✅ **`20260929120000_alta_de_organizacion.sql` ESTÁ APLICADA** (tarea `G00b`,
+  la **vigésima segunda**, 29 sep 2026, confirmada por el dueño). **Dar de alta un cliente
+  estaba roto desde `A10`**, en las dos particiones: `crearOrganizacion()` hace
+  `insert().select()` —`RETURNING`—, la fila devuelta tiene que pasar la política
+  de SELECT, y `mis_organizaciones()` es STABLE: **no ve la fila que la misma
+  sentencia está insertando**. Se añade una rama `es_demo = soy_dev() and
+  es_socio()` evaluada sobre la propia fila. ⚠️ **Lleva la partición dentro: no
+  es el `or es_socio()` suelto que prohíbe la regla 1.** Sólo `organizaciones`
+  tiene el problema, porque es la tabla que esa función recorre. Probada en
+  Docker con las veintiuna anteriores, con contraprueba. Sin cambios de tipos.
+
 - ✅ **`F05·B1` ESTÁ ESCRITO Y SU MIGRACIÓN (`F00`) APLICADA** (22 sep 2026). `20260922120000_cumplimiento_normativo.sql` —tarea
   `F00`— es la **decimoctava** y cubre **B1 y B2 enteros** (tablas, RPC, barrido
   del cron); las pantallas son **sólo B1**. ⚠️ **Primero la migración, después el
@@ -136,9 +147,9 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
     certificaciones sí van por la cola.
   - ⚠️ **Los módulos encendidos NO se pintaron**: ninguno de los cuatro existe en
     código (ver §Módulos apagados). Regla 11.
-- ✅ **`F06·B4` —EL BUSCADOR GLOBAL— ESTÁ ESCRITO, CON SU MIGRACIÓN `G00` POR
-  APLICAR** (23 sep 2026). `20260925120000_buscador_global.sql`, la **vigésima
-  primera**. ⚠️ **Primero la migración, después el push.** Probada en Docker con
+- ✅ **`F06·B4` —EL BUSCADOR GLOBAL— ESTÁ ESCRITO Y SU MIGRACIÓN `G00`
+  APLICADA** (23 sep 2026). `20260925120000_buscador_global.sql`, la **vigésima
+  primera**. Probada en Docker con
   las veinte anteriores y datos sembrados: **17 comprobaciones** (aislamiento por
   asignación y por partición, acentos, folios a medias, signos, `anon`). Tipos:
   **51 líneas añadidas, ninguna quitada**. `lint` y `build` en verde.
@@ -161,10 +172,25 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
   - Se añadieron **`?hallazgo=`, `?accion=` y `?obligacion=`**, que abren la
     ficha. Cerrarla la **descarta** sin reescribir la URL (`descartado`), y otro
     id la vuelve a abrir.
-- ▶️ **LO SIGUIENTE**: aplicar `G00`. La Fase 05 está escrita y aplicada
-  entera; falta la prueba del criterio de cierre en el teléfono. De la Fase 06
-  quedan el portal (espera `G02`), los reportes (esperan `G01`), metas y
-  finanzas, y la bitácora. ⚠️ **El
+- 📋 **LO QUE FALTA DE LA FASE 06 SE PIDE CON `docs/15_INSUMOS_FASE_06.md`**
+  (23 sep 2026). **No se escribe código de portal, reportes, comercial ni
+  finanzas antes de tener sus respuestas**: casi todos los formatos ya llegaron,
+  y lo que detiene la fase son **decisiones de Summit**, con código (`REP-`,
+  `POR-`, `COM-`, `FIN-`, `FAC-`, `BIT-`, `ADM-`). Tres cambian el alcance entero
+  y se preguntan primero:
+  - ⚠️ **`REP-1`**: ¿los reportes llevan el formato y código de Summit o del
+    cliente? Decide si una plantilla es por firma o configurable por cliente.
+  - ⚠️ **`REP-11`**: ¿los retocan en Word? Si sí, hay que generar `.docx` y no
+    sólo PDF desde el navegador — otra tecnología.
+  - ⚠️ **`FIN-3`**: ¿registran horas por consultor y cliente? Sin horas hay
+    rentabilidad por cliente, no por consultor.
+  ❌ **La constancia DC-3 salió de los entregables de `F06·B2`** (Summit no la
+  emite) y **entró el informe de levantamiento STPS**, que dejó pendiente la
+  Fase 05. ⚠️ **El criterio de cierre necesita un coordinador de calidad real**
+  (`POR-8`): se pide con tiempo.
+- ▶️ **LO SIGUIENTE**: las cuatro sesiones con Summit (`G06`: capacitación ·
+  reportes · portal · comercial y finanzas). La Fase 05 está escrita y aplicada
+  entera; falta la prueba del criterio de cierre en el teléfono. ⚠️ **El
   informe de levantamiento de `B1` sigue esperando** a que se decida dónde vive
   su prosa (docs/13 §0, #6).
 - 📋 **B1 y B2 se especificaron en `docs/13_ESPECIFICACION_F05_B1_B2.md`** —y su
@@ -271,8 +297,8 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
 
 - ✅ **LAS DIECINUEVE PRIMERAS MIGRACIONES ESTÁN APLICADAS.** `F00` el 22 sep
   2026, `F00b` —la renovación de vencimientos— y `F00c` —capacitación, la
-  vigésima— el 23 sep 2026. **La única pendiente es la vigésima primera, `G00`
-  (el buscador).**
+  vigésima— el 23 sep 2026, y `G00` —el buscador, la vigésima primera— el mismo
+  día. **No queda ninguna pendiente.**
   `20260909120000_avisos_y_notificaciones.sql` —tarea `E06`, la de **F04·B3+B4**—
   se aplicó **~15 sep 2026**, y con ella **la Fase 04 quedó cerrada**: su criterio
   exigía que «el responsable reciba la notificación en su teléfono».
@@ -1037,6 +1063,7 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
 | `docs/08_SEGURIDAD_Y_RLS.md` | Roles, políticas, secretos |
 | `docs/09_TAREAS_DEL_DUENO.md` | Pasos manuales y **técnicos** del dueño (Supabase, Vercel, Cloudflare) |
 | `docs/14_ESPECIFICACION_F05_B3.md` | Capacitación: lo construido con las cuatro respuestas de Summit sobre el DC-3 |
+| `docs/15_INSUMOS_FASE_06.md` | ▶️ **Qué pedirle a Summit para terminar la Fase 06**: lo que ya tenemos, lo que falta, las decisiones con su código, el guion de cuatro sesiones y el mensaje para WhatsApp. **Se lee antes de tocar el portal, los reportes o `/admin`** |
 | `docs/13_ESPECIFICACION_F05_B1_B2.md` | ▶️ **La especificación de lo siguiente.** Matriz de obligaciones y vencimientos: DDL, reglas, RPC, pantallas, migración y comprobaciones. **Se lee entero antes de empezar `F05`** |
 | `docs/11_TAREAS_DEL_CLIENTE.md` | Lo que el cliente **captura dentro de la app**, paso a paso y sin jerga |
 | `docs/12_GUIA_DE_PRUEBAS.md` | **Qué probar**, para el equipo de Summit. Diez recorridos, lo que todavía no existe, y las pruebas negativas. ⚠️ Si cambias una etiqueta o un candado que aparezca ahí, corrígelo en el mismo commit |
@@ -1154,6 +1181,19 @@ Decisiones intencionales. Cambiarlas rompe algo más.
     interno, no evidencia—; `documento_versiones` sólo si está en `borrador`; y
     `adjuntos`, **sólo el socio**. Ampliar es tocar una función, no cinco
     políticas.
+
+14. **Toda tabla nueva de `public` lleva sus `GRANT` en su propia migración.**
+    Desde el 30 oct 2026 Supabase ya no los concede solo; sin ellos supabase-js
+    responde `permission denied` aunque el RLS esté bien. Al final del archivo,
+    junto a sus políticas y **antes** de cualquier `revoke` que la tabla necesite:
+    ```sql
+    grant select                         on public.<tabla> to anon;
+    grant select, insert, update, delete on public.<tabla> to authenticated;
+    grant select, insert, update, delete on public.<tabla> to service_role;
+    ```
+    El grant es la puerta, el RLS la llave: `anon` no tiene políticas y no ve
+    nada. `rls-check.yml` §6 falla si una tabla queda sin grant. Detalle en
+    `supabase/README.md` regla 3.
 
 ---
 

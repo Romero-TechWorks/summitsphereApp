@@ -203,9 +203,14 @@ export function documentoImprimible(titulo: string, cuerpo: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${esc(titulo)}</title>
 <style>
-  /* ⚠️ Márgenes de la HOJA, no del cuerpo: el navegador pone los suyos por
-     defecto y añaden la URL y la fecha en las esquinas. */
-  @page { size: A4; margin: 16mm 14mm; }
+  /* ⚠️ Los márgenes van DENTRO del documento, no en @page. Con
+     "@page { margin }" la hoja salía pegada al borde en cuanto el diálogo de
+     impresión decía «Márgenes: ninguno» o el navegador ignoraba la regla
+     —Safari y varios móviles—, que es justo el teléfono de la reunión de
+     cierre. Ahora @page va a cero —lo que además deja sin sitio la URL y la
+     fecha que el navegador pinta en las esquinas— y el margen lo ponen el
+     relleno lateral de .hoja y el marco de abajo. */
+  @page { size: A4; margin: 0; }
 
   * { box-sizing: border-box; }
 
@@ -221,7 +226,19 @@ export function documentoImprimible(titulo: string, cuerpo: string): string {
   /* En pantalla el documento se centra como una hoja; al imprimir, el papel ya
      es la hoja y esto sobra. */
   .hoja { max-width: 820px; margin: 0 auto; padding: 24px 20px 40px; }
-  @media print { .hoja { max-width: none; margin: 0; padding: 0; } }
+
+  /* El margen de arriba y de abajo de CADA página. Un padding sólo se vería en
+     la primera y en la última; el encabezado y el pie de una tabla, en cambio,
+     el navegador los repite en cada hoja. En pantalla no miden nada. */
+  .marco { width: 100%; border-collapse: collapse; }
+  .marco > thead > tr > td, .marco > tfoot > tr > td, .marco > tbody > tr > td { padding: 0; }
+  .marco > tbody > tr { break-inside: auto; page-break-inside: auto; }
+  .margen { height: 0; }
+
+  @media print {
+    .hoja { max-width: none; margin: 0; padding: 0 14mm; }
+    .margen { height: 16mm; }
+  }
 
   h1, h2, h3 { margin: 0; font-weight: 600; }
 
@@ -235,7 +252,13 @@ export function documentoImprimible(titulo: string, cuerpo: string): string {
   th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: ${TINTA.dim}; font-weight: 600; }
 </style>
 </head>
-<body><div class="hoja">${cuerpo}</div></body>
+<body>
+<table class="marco">
+  <thead><tr><td><div class="margen"></div></td></tr></thead>
+  <tfoot><tr><td><div class="margen"></div></td></tr></tfoot>
+  <tbody><tr><td><div class="hoja">${cuerpo}</div></td></tr></tbody>
+</table>
+</body>
 </html>`
 }
 
