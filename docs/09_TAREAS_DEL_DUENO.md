@@ -1350,6 +1350,53 @@ antes de encenderlo.
 
 ---
 
+# TW-CESARROEL · Cuestionarios NOM-035 (César Roel Abogados)
+
+> Trabajo rápido aparte del plan de fases: el motor de cuestionarios (Guías I y
+> III de la NOM-035) y su pantalla pública. El plan y sus decisiones viven en
+> `tech_works/cesarRoel/docs/PLAN.md`, fuera de este repositorio.
+
+### `CR00` — Aplicar la migración de cuestionarios · **Bloquea: `/c/[token]` y la API de envío** · ✅ **HECHA** (8 dic 2026)
+
+`20261208120000_cuestionarios_nom035.sql`, la **vigésima tercera** (B1). Seis
+tablas nuevas `cuest_*`, sus funciones y políticas. **No toca nada existente.**
+✅ **Ya está aplicada** en la base real (8 dic 2026, commit `dd469ee`). **No la
+vuelvas a correr**: fallaría porque las tablas `cuest_*` ya existen.
+
+⚠️ **Sigue sin convenir `npx supabase gen types typescript --linked`.**
+`src/types/database.ts` ya trae las tablas y funciones `cuest_*` (se generaron
+del Supabase local, con las 23 migraciones), y `--linked` produce el archivo en
+**otro formato** que rompe el build. Si hay que regenerarlos, se hace contra el
+Supabase local.
+
+Probada en local (8 dic 2026) con las 22 anteriores. B2 la probó de punta a
+punta: `supabase/pruebas/b2_cuestionarios/punta_a_punta.sh`.
+
+### `CR01` — Poner la llave secreta de Turnstile en Vercel · **Bloquea: que alguien envíe un cuestionario** 🆕 (8 dic 2026)
+
+La pantalla pública de cuestionarios (`/c/[token]`) usa el **mismo widget de
+Turnstile** que `/login` (`A08`), pero aquí **no hay Supabase Auth de por
+medio**: quien comprueba el token es la propia app, en
+`/api/cuestionarios/enviar`. Para eso necesita la llave secreta:
+
+1. Cloudflare → **Turnstile** → tu widget → *Settings*: copia el **Secret Key**
+   (el que empieza por `0x4…`; el mismo que pegaste en Supabase en `A08`).
+2. Vercel → **Settings → Environment Variables** → nueva variable
+   `TURNSTILE_SECRET_KEY` con ese valor, marcando **Production y Preview**.
+   ⚠️ **Sin** el prefijo `NEXT_PUBLIC_`: es secreta y no debe llegar al navegador.
+3. **Redesplegar** (`A09`): una variable nueva no la ve el despliegue que ya corre.
+
+⚠️ **Falla cerrada:** en producción, sin esta variable **todo envío se
+rechaza** («No se pudo completar la comprobación de seguridad»). Es a propósito:
+sin ella cualquiera podría mandar respuestas en automático contra los links.
+
+Para probar en tu compu no hace falta la llave real: Cloudflare publica llaves
+de prueba (sitio `1x00000000000000000000AA`, secreta
+`1x0000000000000000000000000000000AA`) que se pasan en la línea de comando al
+`npm run dev`, nunca en un archivo.
+
+---
+
 # Permanente
 
 | Tarea | Cada cuánto |

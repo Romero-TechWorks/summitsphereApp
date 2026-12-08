@@ -27,8 +27,11 @@ export interface ErrorRespuesta {
 
 type MapaRespuestas = Record<string, string>
 
-/** Si las preguntas de `seccion` se muestran con estas respuestas. */
-function preguntasVisibles(def: Definicion, r: MapaRespuestas, seccion: Seccion, vistas = new Set<string>()): boolean {
+/**
+ * Si las preguntas de `seccion` se muestran con estas respuestas. Exportada
+ * para la pantalla [B2]: el render salta lo mismo que el calificador ignora.
+ */
+export function preguntasVisibles(def: Definicion, r: MapaRespuestas, seccion: Seccion, vistas = new Set<string>()): boolean {
   const c = seccion.condicion
   if (!c) return true
   if (c.tipo === 'respuesta') return r[c.pregunta] === c.valor

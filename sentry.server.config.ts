@@ -9,6 +9,7 @@
  */
 
 import * as Sentry from '@sentry/nextjs'
+import { limpiarBreadcrumb, limpiarEventoSentry } from '@/lib/cuestionarios/privacidad'
 
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN
 
@@ -30,4 +31,11 @@ Sentry.init({
   sendDefaultPii: false,
 
   debug: false,
+
+  // Cuestionarios [TW-CESARROEL · B2]: el token de `/c/<token>` es una
+  // credencial y el cuerpo de `/api/cuestionarios/enviar` son respuestas de
+  // salud y de riesgo psicosocial. Ninguno de los dos sale hacia Sentry.
+  beforeSend: (evento) => limpiarEventoSentry(evento),
+  beforeSendTransaction: (evento) => limpiarEventoSentry(evento),
+  beforeBreadcrumb: (miga) => limpiarBreadcrumb(miga),
 })

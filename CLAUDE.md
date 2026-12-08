@@ -21,6 +21,36 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
 
 ## Estado actual — lee esto antes de pedir nada
 
+- 🆕 **TW-CESARROEL · cuestionarios NOM-035 (8 dic 2026), aparte del plan de
+  fases.** `20261208120000_cuestionarios_nom035.sql` es la **vigésima tercera**
+  (B1): seis tablas `cuest_*`, escritura sólo por `cuest_enviar()` con
+  `service_role`. ✅ **ESTÁ APLICADA** (tarea `CR00`, 8 dic 2026, commit
+  `dd469ee`). ⚠️ **Sin `gen types --linked`**: `src/types/database.ts` ya trae
+  `cuest_*` generado del Supabase local; `--linked` lo genera en otro formato
+  que rompe el build. **B2** es la
+  pantalla pública `/c/[token]` + `POST /api/cuestionarios/enviar`, **sin
+  sesión** (excluidas en el matcher de `src/proxy.ts`: `c/` **con barra**, o se
+  queda sin guard `/cartera`). Lo que no se rompe:
+  - El token se resuelve **en el servidor** (`lib/cuestionarios/credencial.ts`)
+    y un link falso, usado o de aplicación cerrada da **el mismo mensaje**. La
+    API **califica en el servidor** y devuelve sólo el folio.
+  - **Turnstile se verifica en la API** (no en Supabase como el login) con
+    `TURNSTILE_SECRET_KEY` (tarea `CR01`); **en producción sin ella, rechaza**.
+    Exige además el `hostname` de la petición y la `action` `cuestionario`
+    (`lib/cuestionarios/turnstile.ts`): un token sacado en `/login` no sirve.
+  - **Nada se registra**: ni token, ni respuestas, ni IP. Sentry los tapa en
+    `lib/cuestionarios/privacidad.ts` (los tres `sentry.*`/`instrumentation`).
+    No se escribe en `audit_logs` aunque se use `service_role`: su hora cruzaría
+    código ↔ respuesta en la Guía III.
+  - `/c/*` **nunca a la caché**: `NetworkOnly` en `next.config.mjs` **y** la
+    página borra sus entradas de Cache Storage (`cacheOnFrontEndNav` las guarda
+    por fuera del service worker).
+  - El render (`src/components/cuestionarios/`) no depende de la ruta ni de la
+    sesión: el portal del cliente lo podrá montar (D14). Sus textos propios
+    están en `textosPantalla.ts`; **el de la norma sale de la definición**.
+  - Pruebas: `node --test 'src/lib/cuestionarios/pruebas/*.test.ts'` y, con
+    Supabase local, `supabase/pruebas/b2_cuestionarios/punta_a_punta.sh`.
+
 - ✅ **`20260929120000_alta_de_organizacion.sql` ESTÁ APLICADA** (tarea `G00b`,
   la **vigésima segunda**, 29 sep 2026, confirmada por el dueño). **Dar de alta un cliente
   estaba roto desde `A10`**, en las dos particiones: `crearOrganizacion()` hace

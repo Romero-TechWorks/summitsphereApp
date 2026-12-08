@@ -33,6 +33,7 @@ type OpcionesTurnstile = {
   theme: 'light' | 'dark' | 'auto'
   language: string
   appearance: 'always' | 'execute' | 'interaction-only'
+  action?: string
 }
 
 declare global {
@@ -78,6 +79,7 @@ function cargarScript(): Promise<void> {
 export default function Turnstile({
   alCambiarToken,
   reinicio = 0,
+  action,
 }: {
   /**
    * El token, o `null` cuando caduca o falla. Es de un solo uso.
@@ -90,6 +92,12 @@ export default function Turnstile({
   alCambiarToken: (token: string | null) => void
   /** Cambia este número para pedir un token nuevo tras un intento fallido. */
   reinicio?: number
+  /**
+   * Opcional. La `action` de Turnstile: viaja dentro del token y quien lo
+   * verifica puede exigirla. El login no la usa; la pantalla de cuestionarios
+   * sí (`ACCION_TURNSTILE`), para que un token de `/login` no sirva allí.
+   */
+  action?: string
 }) {
   const llaveSitio = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
   const contenedor = useRef<HTMLDivElement>(null)
@@ -116,6 +124,7 @@ export default function Turnstile({
           theme: 'light',
           language: 'es',
           appearance: 'always',
+          ...(action ? { action } : {}),
         })
 
         setEstado('listo')
@@ -133,7 +142,7 @@ export default function Turnstile({
         idWidget.current = null
       }
     }
-  }, [llaveSitio, alCambiarToken])
+  }, [llaveSitio, alCambiarToken, action])
 
   // Un token de Turnstile sirve UNA vez. Tras un intento fallido hay que pedir
   // otro, o el segundo intento lo rechaza Cloudflare por token repetido y el

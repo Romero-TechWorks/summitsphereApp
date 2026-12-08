@@ -69,6 +69,17 @@ const withPWA = withPWAInit({
         handler: 'NetworkOnly',
       },
       {
+        // Cuestionarios públicos [TW-CESARROEL · B2]: **nunca a la caché**. La
+        // URL lleva el token —la credencial de quien contesta— y la página,
+        // sus datos. Un teléfono compartido no debe guardar ni lo uno ni lo
+        // otro, y un link ya usado no debe abrir desde la caché como si
+        // sirviera. Lo mismo la API de envío (es POST: Workbox no la guarda,
+        // pero la regla lo deja escrito). Ver también `headers()` abajo:
+        // esta regla sola no impide que la URL acabe en la caché `pages`.
+        urlPattern: ({ url }) => url.pathname.startsWith('/c/') || url.pathname.startsWith('/api/cuestionarios/'),
+        handler: 'NetworkOnly',
+      },
+      {
         // Lecturas de Supabase: red primero, caché HTTP como red de seguridad.
         // La caché con la que se trabaja de verdad sin señal es la de React
         // Query en IndexedDB [F00·B4]; ésta es sólo la capa HTTP.
@@ -95,6 +106,25 @@ const nextConfig = {
     remotePatterns: [
       { protocol: 'https', hostname: '*.supabase.co', pathname: '/storage/v1/object/**' },
     ],
+  },
+
+  // Cuestionarios públicos [TW-CESARROEL · B2]: que la URL con el token no
+  // viaje como `Referer` a ningún lado (la página además lo pide con su
+  // `<meta name="referrer">`). `Cache-Control` no se toca aquí: Next ya manda
+  // `private, no-cache, no-store` en una página dinámica y la API pone el suyo.
+  //
+  // ⚠️ La regla `NetworkOnly` de arriba no basta contra la caché del service
+  // worker: con `cacheOnFrontEndNav` el plugin vuelve a pedir la URL en cada
+  // `pushState`/`replaceState` —el App Router hace uno al hidratar— y la guarda
+  // en la caché `pages` POR FUERA del `runtimeCaching`. Next reescribe `Vary`,
+  // así que el truco de `Vary: *` no sirve: la propia página borra esas
+  // entradas (`src/app/c/[token]/limpiarCache.ts`).
+  async headers() {
+    const sinReferer = [{ key: 'Referrer-Policy', value: 'no-referrer' }]
+    return [
+      { source: '/c/:token*', headers: sinReferer },
+      { source: '/api/cuestionarios/:ruta*', headers: sinReferer },
+    ]
   },
 }
 

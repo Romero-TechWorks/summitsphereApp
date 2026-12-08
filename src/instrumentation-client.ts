@@ -7,6 +7,7 @@
 
 import * as Sentry from '@sentry/nextjs'
 import { mensajeDeError } from '@/lib/supabase/errores'
+import { limpiarBreadcrumb, limpiarEventoSentry } from '@/lib/cuestionarios/privacidad'
 
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN
 
@@ -51,8 +52,12 @@ Sentry.init({
       return null
     }
 
-    return event
+    // Cuestionarios [TW-CESARROEL · B2]: el token de `/c/<token>` es una
+    // credencial; no viaja a Sentry ni en la URL ni en los breadcrumbs.
+    return limpiarEventoSentry(event)
   },
+  beforeSendTransaction: (evento) => limpiarEventoSentry(evento),
+  beforeBreadcrumb: (miga) => limpiarBreadcrumb(miga),
 
   // El service worker se actualiza solo (`skipWaiting`). Cuando lo hace, un
   // chunk viejo deja de existir y el navegador reporta un error de carga que

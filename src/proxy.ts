@@ -227,11 +227,19 @@ async function faltaSegundoFactor(
  * la sesión sino el token de la URL, que `portal_organizacion()` valida en la
  * base y que sólo abre esa organización.
  *
+ * `c/` y `api/cuestionarios/enviar` son los cuestionarios públicos
+ * [TW-CESARROEL · B2]: los contesta el personal del cliente desde un link o un
+ * código, **sin cuenta**. Su seguridad es el token, que la página y la API
+ * resuelven en el servidor contra su hash. ⚠️ Va `c/` **con la barra**: `c` a
+ * secas, anclado al inicio, dejaría sin guard a `/cartera`, `/cumplimiento`,
+ * `/capacitacion` y `/contrasena`. Y sólo `enviar` de la API: lo que B3 ponga
+ * bajo `/api/cuestionarios/` para el panel sí pasa por el guard.
+ *
  * ⚠️ Toda ruta pública nueva se suma a esta lista **en el mismo commit que la
  * crea**, no después.
  */
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|manifest.json|monitoring|api/cron|portal|~offline|sw\\.js|workbox-.*\\.js|worker-.*\\.js|swe-worker-.*\\.js|fallback-.*\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|js\\.map)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|manifest.json|monitoring|api/cron|api/cuestionarios/enviar|portal|c/|~offline|sw\\.js|workbox-.*\\.js|worker-.*\\.js|swe-worker-.*\\.js|fallback-.*\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|js\\.map)$).*)',
   ],
 }
