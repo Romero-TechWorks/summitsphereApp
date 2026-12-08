@@ -6,11 +6,12 @@
  * de la definición (`esquema.ts`). Si un cuestionario nuevo necesita código en
  * este archivo, lo que falta es expresividad en el esquema, no un `if`.
  */
-import { Respuestas } from './esquema.ts'
-import type { Catalogos, Definicion, Seccion } from './esquema.ts'
+import { Catalogos, Respuestas } from './esquema.ts'
+import type { Definicion, Seccion } from './esquema.ts'
 
 export type CodigoError =
   | 'formato'
+  | 'falta_catalogo'
   | 'falta_consentimiento'
   | 'falta_obligatoria'
   | 'sobra_oculta'
@@ -44,11 +45,47 @@ function opcionesDe(def: Definicion, tipo: Seccion['tipoRespuesta']): string[] {
 }
 
 /**
- * Comprueba unas respuestas contra su definición. Devuelve la lista de errores
- * (vacía si todo está bien); nunca lanza. `catalogos`, si llega, valida además
- * que los datos generales de catálogo sean opciones existentes.
+ * Los catálogos que usa una definición (`{ catalogo: 'grupos' }` en sus datos
+ * generales), sin repetir y en orden de aparición. Es lo que va en
+ * `cuest_aplicaciones.catalogos_requeridos` [B1].
  */
-export function validarRespuestas(def: Definicion, resp: unknown, catalogos?: Catalogos): ErrorRespuesta[] {
+export function catalogosRequeridos(def: Definicion): string[] {
+  const nombres: string[] = []
+  for (const campo of def.datosGenerales) {
+    if (campo.tipo !== 'opcion_unica' || !('catalogo' in campo.opciones)) continue
+    if (!nombres.includes(campo.opciones.catalogo)) nombres.push(campo.opciones.catalogo)
+  }
+  return nombres
+}
+
+/**
+ * Comprueba que `catalogos` tenga la forma esperada y traiga, con al menos una
+ * opción, cada catálogo que la definición usa. Devuelve errores; nunca lanza.
+ */
+export function validarCatalogos(def: Definicion, catalogos: unknown): ErrorRespuesta[] {
+  const leido = Catalogos.safeParse(catalogos)
+  if (!leido.success) {
+    return [{ codigo: 'formato', campo: '', mensaje: 'Los catálogos de la aplicación no tienen la forma esperada.' }]
+  }
+  return catalogosRequeridos(def)
+    .filter((nombre) => (leido.data[nombre]?.length ?? 0) === 0)
+    .map((nombre): ErrorRespuesta => ({ codigo: 'falta_catalogo', campo: nombre, mensaje: `Falta el catálogo «${nombre}» de la aplicación.` }))
+}
+
+/**
+ * Comprueba unas respuestas contra su definición y los catálogos de su
+ * aplicación. Devuelve la lista de errores (vacía si todo está bien); nunca
+ * lanza.
+ *
+ * ⚠️ **`catalogos` es obligatorio** [B1]: si la definición usa un catálogo y no
+ * llega, es error (`falta_catalogo`), y un dato general de catálogo con un valor
+ * que no está en el catálogo se rechaza (`valor_invalido`). Sin esto, alguien
+ * podría escribir su nombre en «grupo» de un cuestionario anónimo.
+ */
+export function validarRespuestas(def: Definicion, resp: unknown, catalogos: Catalogos): ErrorRespuesta[] {
+  const erroresCatalogo = validarCatalogos(def, catalogos)
+  if (erroresCatalogo.length > 0) return erroresCatalogo
+
   const leido = Respuestas.safeParse(resp)
   if (!leido.success) {
     return [{ codigo: 'formato', campo: '', mensaje: 'Las respuestas no tienen la forma esperada.' }]
@@ -69,8 +106,9 @@ export function validarRespuestas(def: Definicion, resp: unknown, catalogos?: Ca
       continue
     }
     if (campo.tipo !== 'opcion_unica') continue
-    const opciones = 'catalogo' in campo.opciones ? catalogos?.[campo.opciones.catalogo] : campo.opciones.opciones
-    if (opciones && !opciones.some((o) => o.valor === valor)) {
+    // `validarCatalogos` ya garantizó que el catálogo existe y no está vacío.
+    const opciones = 'catalogo' in campo.opciones ? (catalogos[campo.opciones.catalogo] ?? []) : campo.opciones.opciones
+    if (!opciones.some((o) => o.valor === valor)) {
       errores.push({ codigo: 'valor_invalido', campo: campo.id, mensaje: `«${campo.etiqueta}»: opción no válida.` })
     }
   }
@@ -156,11 +194,11 @@ function nivelDe(escala: Nivel[], cortes: number[], valor: number): Nivel {
 }
 
 /**
- * Califica unas respuestas. Primero las valida: si hay errores no califica y
- * los devuelve. Las preguntas que no se muestran (sección condicionada, filtro
+ * Califica unas respuestas con los catálogos de su aplicación. Primero las
+ * valida (catálogos incluidos): si hay errores no califica y los devuelve. Las preguntas que no se muestran (sección condicionada, filtro
  * respondido «No») valen 0.
  */
-export function calificar(def: Definicion, resp: unknown, catalogos?: Catalogos): Calificado {
+export function calificar(def: Definicion, resp: unknown, catalogos: Catalogos): Calificado {
   const errores = validarRespuestas(def, resp, catalogos)
   if (errores.length > 0) return { ok: false, errores }
   const r = Respuestas.parse(resp).respuestas

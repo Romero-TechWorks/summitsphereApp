@@ -1350,6 +1350,287 @@ export type Database = {
           },
         ]
       }
+      cuest_aplicaciones: {
+        Row: {
+          actualizado_en: string
+          catalogos: Json
+          catalogos_requeridos: string[]
+          conservar_hasta: string | null
+          creado_en: string
+          creado_por: string | null
+          definicion_id: string
+          estado: string
+          id: string
+          identidad: string
+          minimo_grupo: number
+          org_id: string
+          periodo_fin: string | null
+          periodo_inicio: string | null
+          total_convocado: number
+        }
+        Insert: {
+          actualizado_en?: string
+          catalogos?: Json
+          catalogos_requeridos: string[]
+          conservar_hasta?: string | null
+          creado_en?: string
+          creado_por?: string | null
+          definicion_id: string
+          estado?: string
+          id?: string
+          identidad: string
+          minimo_grupo?: number
+          org_id: string
+          periodo_fin?: string | null
+          periodo_inicio?: string | null
+          total_convocado?: number
+        }
+        Update: {
+          actualizado_en?: string
+          catalogos?: Json
+          catalogos_requeridos?: string[]
+          conservar_hasta?: string | null
+          creado_en?: string
+          creado_por?: string | null
+          definicion_id?: string
+          estado?: string
+          id?: string
+          identidad?: string
+          minimo_grupo?: number
+          org_id?: string
+          periodo_fin?: string | null
+          periodo_inicio?: string | null
+          total_convocado?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cuest_aplicaciones_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cuest_aplicaciones_definicion_id_identidad_catalogos_reque_fkey"
+            columns: ["definicion_id", "identidad", "catalogos_requeridos"]
+            isOneToOne: false
+            referencedRelation: "cuest_definiciones"
+            referencedColumns: ["id", "identidad", "catalogos_requeridos"]
+          },
+          {
+            foreignKeyName: "cuest_aplicaciones_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizaciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cuest_codigos: {
+        Row: {
+          aplicacion_id: string
+          codigo_hash: string
+          id: string
+          identidad: string
+          org_id: string
+          usado: boolean
+        }
+        Insert: {
+          aplicacion_id: string
+          codigo_hash: string
+          id?: string
+          identidad?: string
+          org_id: string
+          usado?: boolean
+        }
+        Update: {
+          aplicacion_id?: string
+          codigo_hash?: string
+          id?: string
+          identidad?: string
+          org_id?: string
+          usado?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cuest_codigos_aplicacion_id_org_id_identidad_fkey"
+            columns: ["aplicacion_id", "org_id", "identidad"]
+            isOneToOne: false
+            referencedRelation: "cuest_aplicaciones"
+            referencedColumns: ["id", "org_id", "identidad"]
+          },
+        ]
+      }
+      cuest_definiciones: {
+        Row: {
+          catalogos_requeridos: string[]
+          id: string
+          identidad: string
+        }
+        Insert: {
+          catalogos_requeridos: string[]
+          id: string
+          identidad: string
+        }
+        Update: {
+          catalogos_requeridos?: string[]
+          id?: string
+          identidad?: string
+        }
+        Relationships: []
+      }
+      cuest_lectores_gr1: {
+        Row: {
+          creado_en: string
+          id: string
+          org_id: string
+          usuario_id: string
+        }
+        Insert: {
+          creado_en?: string
+          id?: string
+          org_id: string
+          usuario_id: string
+        }
+        Update: {
+          creado_en?: string
+          id?: string
+          org_id?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cuest_lectores_gr1_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cuest_lectores_gr1_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cuest_participantes: {
+        Row: {
+          aplicacion_id: string
+          contacto: string | null
+          creado_en: string
+          estado: string
+          grupo: string | null
+          id: string
+          identidad: string
+          nombre: string
+          org_id: string
+          puesto: string | null
+          token_hash: string
+        }
+        Insert: {
+          aplicacion_id: string
+          contacto?: string | null
+          creado_en?: string
+          estado?: string
+          grupo?: string | null
+          id?: string
+          identidad?: string
+          nombre: string
+          org_id: string
+          puesto?: string | null
+          token_hash: string
+        }
+        Update: {
+          aplicacion_id?: string
+          contacto?: string | null
+          creado_en?: string
+          estado?: string
+          grupo?: string | null
+          id?: string
+          identidad?: string
+          nombre?: string
+          org_id?: string
+          puesto?: string | null
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cuest_participantes_aplicacion_id_org_id_identidad_fkey"
+            columns: ["aplicacion_id", "org_id", "identidad"]
+            isOneToOne: false
+            referencedRelation: "cuest_aplicaciones"
+            referencedColumns: ["id", "org_id", "identidad"]
+          },
+        ]
+      }
+      cuest_respuestas: {
+        Row: {
+          aplicacion_id: string
+          calificacion: Json
+          consentimiento_fecha: string | null
+          consentimiento_texto: string | null
+          consentimiento_version: string | null
+          datos_generales: Json
+          definicion_id: string
+          fecha: string
+          folio: string
+          id: string
+          identidad: string
+          org_id: string
+          participante_id: string | null
+          respuestas: Json
+        }
+        Insert: {
+          aplicacion_id: string
+          calificacion: Json
+          consentimiento_fecha?: string | null
+          consentimiento_texto?: string | null
+          consentimiento_version?: string | null
+          datos_generales: Json
+          definicion_id: string
+          fecha: string
+          folio: string
+          id?: string
+          identidad: string
+          org_id: string
+          participante_id?: string | null
+          respuestas: Json
+        }
+        Update: {
+          aplicacion_id?: string
+          calificacion?: Json
+          consentimiento_fecha?: string | null
+          consentimiento_texto?: string | null
+          consentimiento_version?: string | null
+          datos_generales?: Json
+          definicion_id?: string
+          fecha?: string
+          folio?: string
+          id?: string
+          identidad?: string
+          org_id?: string
+          participante_id?: string | null
+          respuestas?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cuest_respuestas_aplicacion_id_org_id_identidad_definicion_fkey"
+            columns: ["aplicacion_id", "org_id", "identidad", "definicion_id"]
+            isOneToOne: false
+            referencedRelation: "cuest_aplicaciones"
+            referencedColumns: ["id", "org_id", "identidad", "definicion_id"]
+          },
+          {
+            foreignKeyName: "cuest_respuestas_participante_id_aplicacion_id_fkey"
+            columns: ["participante_id", "aplicacion_id"]
+            isOneToOne: false
+            referencedRelation: "cuest_participantes"
+            referencedColumns: ["id", "aplicacion_id"]
+          },
+        ]
+      }
       cursos: {
         Row: {
           activo: boolean
@@ -4218,6 +4499,44 @@ export type Database = {
           usuario_id: string
         }[]
       }
+      cuest_avance: {
+        Args: { p_aplicacion: string }
+        Returns: {
+          codigos: number
+          codigos_usados: number
+          contestaron: number
+          participantes: number
+          total_convocado: number
+        }[]
+      }
+      cuest_catalogos_validos: {
+        Args: { p_catalogos: Json; p_requeridos: string[] }
+        Returns: boolean
+      }
+      cuest_enviar: {
+        Args: {
+          p_aplicacion: string
+          p_calificacion: Json
+          p_consentimiento_texto?: string
+          p_consentimiento_version?: string
+          p_credencial: string
+          p_datos_generales: Json
+          p_respuestas: Json
+        }
+        Returns: string
+      }
+      cuest_hash_credencial: { Args: { p_credencial: string }; Returns: string }
+      cuest_respuestas_gr3: {
+        Args: { p_aplicacion: string }
+        Returns: {
+          calificacion: Json
+          datos_generales: Json
+          fecha: string
+          folio: string
+          respuestas: Json
+        }[]
+      }
+      cuest_soy_lector_gr1: { Args: { p_org: string }; Returns: boolean }
       dearmor: { Args: { "": string }; Returns: string }
       dias_por_vencer: { Args: never; Returns: number }
       es_socio: { Args: never; Returns: boolean }

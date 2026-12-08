@@ -306,5 +306,10 @@ export const Respuestas = z.object({
 })
 export type Respuestas = z.infer<typeof Respuestas>
 
-/** Opciones de los catálogos de la aplicación, por nombre de catálogo. */
-export type Catalogos = Record<string, Opcion[]>
+/**
+ * Opciones de los catálogos de la aplicación, por nombre de catálogo. Es lo que
+ * guarda `cuest_aplicaciones.catalogos` [B1]: al leerlo de la base se valida con
+ * este esquema antes de usarlo.
+ */
+export const Catalogos = z.record(z.string(), z.array(Opcion))
+export type Catalogos = z.infer<typeof Catalogos>

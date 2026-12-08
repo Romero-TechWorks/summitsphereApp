@@ -238,3 +238,76 @@ test('la nota de acciones es la del formato, carácter por carácter', () => {
   const NOTA = 'Resumen de los criterios de la Guía de Referencia III; ante cualquier duda prevalece el texto publicado en el DOF.'
   assert.equal(def.textos.notaAcciones, NOTA)
 })
+
+/* ─── Copias independientes de las tablas 3.1, 3.2 y 3.4 [B1] ─────────────
+ * Escritas a mano desde docs/fuentes/guia-III-texto.md, sin leer la
+ * definición: si alguien edita la definición, estas pruebas lo delatan.
+ */
+
+const DIRECTOS_31 = [1, 4, 23, 24, 25, 26, 27, 28, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 55, 56, 57]
+const INVERSOS_31 = [2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 29, 54, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72]
+
+test('3.1: valor de cada opción por ítem, contra la copia independiente', () => {
+  assert.deepEqual(def.escalas.escala5.opciones.map((o) => o.etiqueta), ['Siempre', 'Casi siempre', 'Algunas veces', 'Casi nunca', 'Nunca'])
+  const esperado = new Map<string, number[]>()
+  for (const i of DIRECTOS_31) esperado.set(String(i), [0, 1, 2, 3, 4])
+  for (const i of INVERSOS_31) esperado.set(String(i), [4, 3, 2, 1, 0])
+  assert.equal(esperado.size, 72)
+  for (const [item, puntajes] of esperado) {
+    const fila = cal.valores.filter((f) => f.items.includes(item))
+    assert.equal(fila.length, 1, `ítem ${item}`)
+    assert.deepEqual(fila[0].puntajes, puntajes, `ítem ${item}`)
+  }
+})
+
+/** [categoría, dominio, dimensión, ítems], renglón por renglón (celdas combinadas ya rellenas). */
+const AGRUPACION_32: [string, string, string, number[]][] = [
+  ['Ambiente de trabajo', 'Condiciones en el ambiente de trabajo', 'Condiciones peligrosas e inseguras', [1, 3]],
+  ['Ambiente de trabajo', 'Condiciones en el ambiente de trabajo', 'Condiciones deficientes e insalubres', [2, 4]],
+  ['Ambiente de trabajo', 'Condiciones en el ambiente de trabajo', 'Trabajos peligrosos', [5]],
+  ['Factores propios de la actividad', 'Carga de trabajo', 'Cargas cuantitativas', [6, 12]],
+  ['Factores propios de la actividad', 'Carga de trabajo', 'Ritmos de trabajo acelerado', [7, 8]],
+  ['Factores propios de la actividad', 'Carga de trabajo', 'Carga mental', [9, 10, 11]],
+  ['Factores propios de la actividad', 'Carga de trabajo', 'Cargas psicológicas emocionales', [65, 66, 67, 68]],
+  ['Factores propios de la actividad', 'Carga de trabajo', 'Cargas de alta responsabilidad', [13, 14]],
+  ['Factores propios de la actividad', 'Carga de trabajo', 'Cargas contradictorias o inconsistentes', [15, 16]],
+  ['Factores propios de la actividad', 'Falta de control sobre el trabajo', 'Falta de control y autonomía sobre el trabajo', [25, 26, 27, 28]],
+  ['Factores propios de la actividad', 'Falta de control sobre el trabajo', 'Limitada o nula posibilidad de desarrollo', [23, 24]],
+  ['Factores propios de la actividad', 'Falta de control sobre el trabajo', 'Insuficiente participación y manejo del cambio', [29, 30]],
+  ['Factores propios de la actividad', 'Falta de control sobre el trabajo', 'Limitada o inexistente capacitación', [35, 36]],
+  ['Organización del tiempo de trabajo', 'Jornada de trabajo', 'Jornadas de trabajo extensas', [17, 18]],
+  ['Organización del tiempo de trabajo', 'Interferencia en la relación trabajo-familia', 'Influencia del trabajo fuera del centro laboral', [19, 20]],
+  ['Organización del tiempo de trabajo', 'Interferencia en la relación trabajo-familia', 'Influencia de las responsabilidades familiares', [21, 22]],
+  ['Liderazgo y relaciones en el trabajo', 'Liderazgo', 'Escasa claridad de funciones', [31, 32, 33, 34]],
+  ['Liderazgo y relaciones en el trabajo', 'Liderazgo', 'Características del liderazgo', [37, 38, 39, 40, 41]],
+  ['Liderazgo y relaciones en el trabajo', 'Relaciones en el trabajo', 'Relaciones sociales en el trabajo', [42, 43, 44, 45, 46]],
+  ['Liderazgo y relaciones en el trabajo', 'Relaciones en el trabajo', 'Deficiente relación con los colaboradores que supervisa', [69, 70, 71, 72]],
+  ['Liderazgo y relaciones en el trabajo', 'Violencia', 'Violencia laboral', [57, 58, 59, 60, 61, 62, 63, 64]],
+  ['Entorno organizacional', 'Reconocimiento del desempeño', 'Escasa o nula retroalimentación del desempeño', [47, 48]],
+  ['Entorno organizacional', 'Reconocimiento del desempeño', 'Escaso o nulo reconocimiento y compensación', [49, 50, 51, 52]],
+  ['Entorno organizacional', 'Insuficiente sentido de pertenencia e inestabilidad', 'Limitado sentido de pertenencia', [55, 56]],
+  ['Entorno organizacional', 'Insuficiente sentido de pertenencia e inestabilidad', 'Inestabilidad laboral', [53, 54]],
+]
+
+test('3.2: agrupación renglón por renglón, contra la copia independiente', () => {
+  const renglones = cal.agrupacion.flatMap((c) =>
+    c.dominios.flatMap((d) => d.dimensiones.map((x) => [c.nombre, d.nombre, x.nombre, x.items.map(Number)])),
+  )
+  assert.deepEqual(renglones, AGRUPACION_32)
+})
+
+/** 3.4, por etiqueta de nivel. */
+const ACCIONES_34: Record<string, string> = {
+  'Muy alto': 'Analizar cada categoría y dominio para establecer acciones de intervención mediante un Programa de intervención que incluya evaluaciones específicas y campañas de sensibilización; revisar la política de prevención de riesgos psicosociales y los programas de prevención, y reforzar su aplicación y difusión.',
+  'Alto': 'Analizar cada categoría y dominio para establecer acciones de intervención mediante un Programa de intervención, que puede incluir una evaluación específica y campañas de sensibilización; revisar la política y los programas de prevención, y reforzar su aplicación y difusión.',
+  'Medio': 'Revisar la política de prevención de riesgos psicosociales y los programas de prevención, y reforzar su aplicación y difusión mediante un Programa de intervención.',
+  'Bajo': 'Dar mayor difusión a la política de prevención de riesgos psicosociales y a los programas de prevención de los factores de riesgo psicosocial, promoción del entorno organizacional favorable y prevención de la violencia laboral.',
+  'Nulo o despreciable': 'No requiere medidas adicionales.',
+}
+
+test('3.4: acción de cada nivel, contra la copia independiente', () => {
+  assert.deepEqual(cal.niveles.escala.map((n) => n.etiqueta), ['Nulo o despreciable', 'Bajo', 'Medio', 'Alto', 'Muy alto'])
+  for (const n of cal.niveles.escala) {
+    assert.equal(cal.acciones[n.id as keyof typeof cal.acciones], ACCIONES_34[n.etiqueta], n.etiqueta)
+  }
+})

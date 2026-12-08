@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Definicion } from '../esquema.ts'
-import { definiciones, obtenerDefinicion } from '../definiciones/index.ts'
+import { cargarDefinicion, definiciones, obtenerDefinicion } from '../definiciones/index.ts'
 import { nom035Gr1 } from '../definiciones/nom035-gr1.ts'
 import { nom035Gr3 } from '../definiciones/nom035-gr3.ts'
 
@@ -12,11 +12,20 @@ test('las dos definiciones pasan el esquema zod', () => {
   }
 })
 
-test('el registro resuelve clave@version', () => {
+test('el registro resuelve clave@version con la salida de Definicion.parse', () => {
   assert.equal(Object.keys(definiciones).length, 2)
-  assert.equal(obtenerDefinicion('nom035-gr1', '1'), nom035Gr1)
-  assert.equal(obtenerDefinicion('nom035-gr3', '1'), nom035Gr3)
+  // Lo registrado es lo que devolvió `parse` (otro objeto), con el mismo contenido.
+  assert.deepEqual(obtenerDefinicion('nom035-gr1', '1'), nom035Gr1)
+  assert.deepEqual(obtenerDefinicion('nom035-gr3', '1'), nom035Gr3)
   assert.equal(obtenerDefinicion('nom035-gr3', '99'), null)
+})
+
+test('cargarDefinicion revienta con una definición inválida, con su clave y el motivo', () => {
+  const roto = structuredClone(nom035Gr3)
+  roto.calificacion.niveles.final = [50, 75, 75, 140]
+  assert.throws(() => cargarDefinicion(roto), /nom035-gr3.*los cortes no crecen/)
+  assert.throws(() => cargarDefinicion({ clave: 'x' }), /Definición de cuestionario inválida \(x\)/)
+  assert.throws(() => cargarDefinicion(null), /\(sin clave\)/)
 })
 
 test('el esquema rechaza un ítem sin valor ni agrupación', () => {
