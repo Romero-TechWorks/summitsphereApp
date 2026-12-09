@@ -25,9 +25,12 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
   fases.** `20261208120000_cuestionarios_nom035.sql` es la **vigésima tercera**
   (B1): seis tablas `cuest_*`, escritura sólo por `cuest_enviar()` con
   `service_role`. ✅ **ESTÁ APLICADA** (tarea `CR00`, 8 dic 2026, commit
-  `dd469ee`). ⚠️ **Sin `gen types --linked`**: `src/types/database.ts` ya trae
-  `cuest_*` generado del Supabase local; `--linked` lo genera en otro formato
-  que rompe el build. **B2** es la
+  `dd469ee`). ⚠️ **LA REGLA ÚNICA DE LOS TIPOS: nunca `gen types --linked`.**
+  `--linked` genera `src/types/database.ts` en otro formato que rompe el build.
+  Se genera del Supabase **local** en Docker, con todas las migraciones:
+  `npx supabase start` y `npx supabase gen types typescript --local >
+  src/types/database.ts` (vale para todo el proyecto, no sólo `cuest_*`).
+  **B2** es la
   pantalla pública `/c/[token]` + `POST /api/cuestionarios/enviar`, **sin
   sesión** (excluidas en el matcher de `src/proxy.ts`: `c/` **con barra**, o se
   queda sin guard `/cartera`). Lo que no se rompe:
@@ -50,6 +53,51 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
     están en `textosPantalla.ts`; **el de la norma sale de la definición**.
   - Pruebas: `node --test 'src/lib/cuestionarios/pruebas/*.test.ts'` y, con
     Supabase local, `supabase/pruebas/b2_cuestionarios/punta_a_punta.sh`.
+  **B3** es el panel de Summit `/cumplimiento/cuestionarios` (lista por
+  organización y `/[id]`), `POST /api/cuestionarios/panel` y la página pública
+  `/c` (teclear el código). **Sin migración**; dependencia nueva `qrcode`
+  (tarea `CR02`, ya instalada). Lo que no se rompe:
+  - **El candado vive en `lib/cuestionarios/panel.ts`, ANTES de `service_role`**:
+    sesión (`getUser`), usuario activo, aplicación leída **por RLS**,
+    `puedo_editar_org(org de la aplicación)` y, para el personal de la Guía I,
+    `cuest_soy_lector_gr1`. La `org_id` sale de la base, nunca del cuerpo.
+    `service_role` sólo escribe participantes y códigos; crear, abrir, cerrar y
+    borrar la aplicación van con la sesión (RLS + triggers de B1).
+  - **Las lecturas del panel son Server Components con la sesión**, no
+    `useQuery`: la caché de React Query se persiste en el teléfono y ahí
+    acabarían los nombres de la Guía I. Sin red el panel no hace nada (como las
+    cuentas). El panel también es `NetworkOnly` y se limpia de Cache Storage
+    (`esRutaDeCuestionarios()`).
+  - **Links y códigos en claro sólo en la respuesta que los muestra**; en la
+    base, su hash. La hoja imprimible (`lib/cuestionarios/hoja.ts`, carta, 6
+    recortes) se arma en esa respuesta y se escribe en una ventana `about:blank`:
+    **no se guarda**. Sus textos y los de `/c` están en **un solo archivo**,
+    `lib/cuestionarios/textosCodigos.ts`. A `audit_logs` va qué se hizo y
+    cuántos, con `org_id` nulo, nunca nombres, tokens ni códigos.
+  - Códigos: Crockford base32, 12 símbolos (60 bits), `XXXX-XXXX-XXXX`, hash de
+    la forma canónica (`lib/cuestionarios/codigos.ts`). Tokens: 32 bytes
+    base64url (`generar.ts`).
+  - El origen de los links y del chequeo de `Origin` sale de `host` /
+    `x-forwarded-host` (`origenDe()` en la ruta del panel), **no** de
+    `request.url`: con `next dev -H 0.0.0.0` éste trae `0.0.0.0` y rechazaba todo.
+    Pero **los links y QR, con `VERCEL_ENV === 'production'`, salen siempre con
+    `DOMINIO_PRODUCCION`** (`lib/cuestionarios/dominio.ts`, la única constante
+    con el dominio); en otro entorno, con el host de la petición y el aviso
+    «Links de prueba: no repartir» en la lista de links y en cada hoja.
+  - «Reponer» va por tandas de ≤ 500: lee antes los ids de los no usados, inserta
+    los nuevos y borra **esos ids** en lotes de 100 (`in`); nunca un `not.in` con
+    todos los uuid en la URL. Las tandas siguientes mandan `excluir` (los ids ya
+    repuestos).
+  - Punta a punta: `supabase/pruebas/b3_cuestionarios/punta_a_punta.sh`, todo
+    por HTTP; los QR se leen con `qr.ts` (sin dependencias).
+  - `/c` exacta va en el matcher de `src/proxy.ts` como **`c$`** (con `$`: sin
+    él se iría el guard de `/cartera` y `/cumplimiento`).
+  - Retención (D9): la lista avisa con `conservar_hasta` vencido o a ≤ 30 días;
+    **nada se borra solo**. `lib/queries/avisos.ts` no se tocó: son
+    suscripciones push, y un aviso por cron necesitaría una categoría nueva en
+    el CHECK de `notificaciones` (cambio de esquema).
+  - Tareas del dueño: `CR02` (`npm install`), `CR03` (Manuel como lector de la
+    Guía I), `CR04` (límite por IP en el Firewall de Vercel).
 
 - ✅ **`20260929120000_alta_de_organizacion.sql` ESTÁ APLICADA** (tarea `G00b`,
   la **vigésima segunda**, 29 sep 2026, confirmada por el dueño). **Dar de alta un cliente
@@ -761,9 +809,9 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
      candados de la regla 13. Añade `hallazgo_id` a `adjuntos` y **termina** de
      ampliar `puedo_borrar_org()` / `puedo_borrar_proyecto()`.
 
-  `src/types/database.ts` sale de ahí. Se regenera con
-  `npx supabase gen types typescript --linked` **en el mismo commit** que toque
-  el esquema.
+  `src/types/database.ts` sale de ahí. Se regenera **en el mismo commit** que
+  toque el esquema, con la regla única de §Estado actual (TW-CESARROEL): **nunca
+  `--linked`**, siempre del Supabase local en Docker.
 - **`C01` y `B03` están hechas** (24 ago 2026): el árbol de cláusulas validado y
   el catálogo de normas subido. Es lo que destraba F03·B2 — sin cláusulas,
   `generar_lista_verificacion()` devuelve cero.
@@ -994,9 +1042,9 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
   `usuarios`, `organizaciones`, `usuarios_organizaciones`, `config_firma`,
   `audit_logs` y `notificaciones`, con `mis_organizaciones()`, `es_socio()`, el
   trigger genérico `registrar_bitacora()` y las políticas de todas ellas.
-  `src/types/database.ts` sale de ahí — se regenera con
-  `npx supabase gen types typescript --linked` **en el mismo commit** que toque
-  el esquema.
+  `src/types/database.ts` sale de ahí — se regenera **en el mismo commit** que
+  toque el esquema, con la regla única de §Estado actual (TW-CESARROEL): **nunca
+  `--linked`**, siempre del Supabase local en Docker.
 - **El guard ya conoce los roles.** `src/proxy.ts` manda a `/login` sin sesión y
   a `/mfa` a quien tenga un factor sin verificar o un rol que lo exija (`socio`,
   `administracion`). La consulta a `usuarios` sólo se paga cuando la cuenta no

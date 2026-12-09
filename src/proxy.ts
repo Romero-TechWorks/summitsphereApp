@@ -234,12 +234,15 @@ async function faltaSegundoFactor(
  * secas, anclado al inicio, dejaría sin guard a `/cartera`, `/cumplimiento`,
  * `/capacitacion` y `/contrasena`. Y sólo `enviar` de la API: lo que B3 ponga
  * bajo `/api/cuestionarios/` para el panel sí pasa por el guard.
+ * [B3] `c$` es `/c` exacta, donde se teclea el código de la Guía III: con el `$`
+ * no alcanza a `/cartera` ni a `/cumplimiento/cuestionarios` (el panel de
+ * Summit, que sí pide sesión).
  *
  * ⚠️ Toda ruta pública nueva se suma a esta lista **en el mismo commit que la
  * crea**, no después.
  */
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|manifest.json|monitoring|api/cron|api/cuestionarios/enviar|portal|c/|~offline|sw\\.js|workbox-.*\\.js|worker-.*\\.js|swe-worker-.*\\.js|fallback-.*\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|js\\.map)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|manifest.json|monitoring|api/cron|api/cuestionarios/enviar|portal|c/|c$|~offline|sw\\.js|workbox-.*\\.js|worker-.*\\.js|swe-worker-.*\\.js|fallback-.*\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|js\\.map)$).*)',
   ],
 }

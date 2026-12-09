@@ -76,7 +76,15 @@ const withPWA = withPWAInit({
         // sirviera. Lo mismo la API de envío (es POST: Workbox no la guarda,
         // pero la regla lo deja escrito). Ver también `headers()` abajo:
         // esta regla sola no impide que la URL acabe en la caché `pages`.
-        urlPattern: ({ url }) => url.pathname.startsWith('/c/') || url.pathname.startsWith('/api/cuestionarios/'),
+        // [B3] Y también `/c` (donde se teclea el código) y el panel de Summit
+        // `/cumplimiento/cuestionarios`, que lleva los nombres del personal de
+        // la Guía I: que no se queden en el teléfono. Misma lista que
+        // `esRutaDeCuestionarios()` de `src/app/c/[token]/limpiarCache.ts`.
+        urlPattern: ({ url }) => url.pathname === '/c'
+          || url.pathname.startsWith('/c/')
+          || url.pathname.startsWith('/api/cuestionarios/')
+          || url.pathname === '/cumplimiento/cuestionarios'
+          || url.pathname.startsWith('/cumplimiento/cuestionarios/'),
         handler: 'NetworkOnly',
       },
       {
@@ -122,6 +130,7 @@ const nextConfig = {
   async headers() {
     const sinReferer = [{ key: 'Referrer-Policy', value: 'no-referrer' }]
     return [
+      { source: '/c', headers: sinReferer },
       { source: '/c/:token*', headers: sinReferer },
       { source: '/api/cuestionarios/:ruta*', headers: sinReferer },
     ]

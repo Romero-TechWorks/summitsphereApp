@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import Link from 'next/link'
 import PantallaCumplimiento from '@/components/cumplimiento/PantallaCumplimiento'
 import Skeleton from '@/components/ui/Skeleton'
 
@@ -12,9 +13,31 @@ import Skeleton from '@/components/ui/Skeleton'
  */
 export default function Pagina() {
   return (
-    <Suspense fallback={<Cargando />}>
-      <PantallaCumplimiento />
-    </Suspense>
+    <>
+      <EnlaceCuestionarios />
+      <Suspense fallback={<Cargando />}>
+        <PantallaCumplimiento />
+      </Suspense>
+    </>
+  )
+}
+
+/**
+ * La entrada al panel de cuestionarios NOM-035 [TW-CESARROEL · B3]. Va aquí,
+ * por fuera de la pantalla, para no rehacerla. `prefetch={false}`: el panel no
+ * debe acabar en la caché del teléfono sin que nadie lo abra.
+ */
+function EnlaceCuestionarios() {
+  return (
+    <div className="contenido-pagina" style={{ paddingBottom: 0, display: 'flex', justifyContent: 'flex-end' }}>
+      <Link
+        href="/cumplimiento/cuestionarios"
+        prefetch={false}
+        style={{ fontSize: 13, fontWeight: 600, color: 'var(--cyan-tinta)', textDecoration: 'none' }}
+      >
+        Cuestionarios NOM-035 (Guías I y III) →
+      </Link>
+    </div>
   )
 }
 

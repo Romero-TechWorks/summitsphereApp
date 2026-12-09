@@ -1,4 +1,17 @@
 /**
+ * Lo que nunca debe quedarse en la Cache Storage [B2, ampliado en B3]: las
+ * pantallas públicas (`/c` y `/c/<token>`), la API, y el panel de Summit
+ * `/cumplimiento/cuestionarios` (lleva nombres del personal de la Guía I).
+ */
+export function esRutaDeCuestionarios(ruta: string): boolean {
+  return ruta === '/c'
+    || ruta.startsWith('/c/')
+    || ruta.startsWith('/api/cuestionarios/')
+    || ruta === '/cumplimiento/cuestionarios'
+    || ruta.startsWith('/cumplimiento/cuestionarios/')
+}
+
+/**
  * Borra de la Cache Storage del navegador todo lo de `/c/…` y de la API de
  * envío [TW-CESARROEL · B2].
  *
@@ -19,7 +32,7 @@ export async function limpiarCacheCuestionario(): Promise<void> {
       const cache = await caches.open(nombre)
       for (const peticion of await cache.keys()) {
         const ruta = new URL(peticion.url).pathname
-        if (ruta.startsWith('/c/') || ruta.startsWith('/api/cuestionarios/')) await cache.delete(peticion)
+        if (esRutaDeCuestionarios(ruta)) await cache.delete(peticion)
       }
     }
   } catch {

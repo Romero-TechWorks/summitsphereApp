@@ -1395,6 +1395,75 @@ de prueba (sitio `1x00000000000000000000AA`, secreta
 `1x0000000000000000000000000000000AA`) que se pasan en la línea de comando al
 `npm run dev`, nunca en un archivo.
 
+### `CR02` — Instalar `qrcode` · **Bloquea: el panel de cuestionarios (B3) y el build** 🆕 (8 dic 2026)
+
+✅ **`npm install` hecho** (8 dic 2026): `tsc`, `lint` y `build` quedan limpios. **Falta sólo** que `package-lock.json` vaya en el mismo commit que B3.
+
+El panel de Summit (`/cumplimiento/cuestionarios`, B3) dibuja el QR de cada
+código de la Guía III **en el servidor** con la librería `qrcode` (aprobada
+para B3). `package.json` ya la declara, pero **el agente no instala
+dependencias**: sin esto, `npx tsc --noEmit` y `npm run build` fallan con
+`Cannot find module 'qrcode'`. Desde `summitApp/`:
+
+```bash
+npm install
+```
+
+Con eso npm baja `qrcode` y `@types/qrcode` y actualiza `package-lock.json`,
+que va **en el mismo commit** que B3. Comprueba: `npx tsc --noEmit` y
+`npm run build` sin errores.
+
+### `CR03` — Dar de alta a Manuel García como lector de la Guía I · **Bloquea: cargar el personal de la Guía I** 🆕 (8 dic 2026)
+
+La Guía I con nombre **sólo la ve Manuel García** (D12). La lista
+`cuest_lectores_gr1` nace vacía y **desde la app no se escribe**: es un
+`insert` directo en Supabase → **SQL Editor** (cambia el correo si no es ése y
+revisa la razón social exacta del cliente):
+
+```sql
+insert into public.cuest_lectores_gr1 (org_id, usuario_id)
+select o.id, u.id
+  from public.organizaciones o, public.usuarios u
+ where o.razon_social = 'César Roel Abogados'
+   and u.correo = '<correo de Manuel en la app>';
+```
+
+Debe decir `INSERT 0 1`. Si dice `INSERT 0 0`, la razón social o el correo no
+casan: búscalos con `select id, razon_social from organizaciones;`. Sin esta
+fila, en la aplicación de la Guía I **no aparece** la sección del personal para
+nadie, y la API rechaza cargar personas o regenerar links (es a propósito).
+
+### `CR04` — Límite de intentos por IP en Vercel para los cuestionarios · **Defensa extra, no bloquea** 🆕 (8 dic 2026)
+
+Adivinar un link (256 bits) o un código (60 bits) no es viable, pero un límite
+de intentos frena a quien lo intente y a un robot que martille la API. Un
+contador en la app **no sirve en Vercel** (cada instancia lleva el suyo) y no se
+agrega tabla ni dependencia: lo hace el **Firewall de Vercel**.
+
+1. Vercel → el proyecto → **Firewall** → **Configure** → **+ New Rule**.
+2. Regla «Cuestionarios públicos»: *If* **Request Path** *starts with* `/c/`
+   **or** *Request Path* *equals* `/c` → *Then* **Rate Limit**: **Fixed Window**,
+   **60 peticiones por 60 s**, por **IP**, acción **Deny** (429).
+   Una persona abre su link, recarga un par de veces y envía: 60 por minuto
+   sobra para una oficina entera detrás de la misma IP (el despacho entra por
+   una sola salida a internet; con ~50 personas contestando a la vez cabe).
+3. Regla «API de cuestionarios»: *Request Path* *starts with*
+   `/api/cuestionarios/` → **Rate Limit** **20 peticiones por 60 s** por **IP**,
+   **Deny**. Un envío es una petición; el panel de Summit hace una por botón.
+4. **Save** y **Publish** (las reglas del Firewall no necesitan redesplegar).
+
+**Cómo comprobarla** (desde tu compu, contra producción; usa un código falso):
+
+```bash
+for i in $(seq 1 70); do curl -s -o /dev/null -w '%{http_code}\n' https://<tu-dominio>/c/PRUEBA0000000; done | sort | uniq -c
+```
+
+Debe salir ~60 veces `200` y el resto `429`. En **Firewall → Overview** se ve
+la regla disparada. Pasado el minuto vuelve a responder `200`.
+
+⚠️ Si el despacho reporta «Too Many Requests» el día de la aplicación (mucha
+gente detrás de la misma IP), sube el número de la primera regla; no la quites.
+
 ---
 
 # Permanente
