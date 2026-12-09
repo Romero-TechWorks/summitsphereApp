@@ -99,34 +99,34 @@ export function armarHoja(origen: string, recortes: readonly RecorteHoja[], opci
 <meta name="robots" content="noindex, nofollow" />
 <title>${escHtml(t.tituloVentana)}</title>
 <style>
-  @page { size: letter; margin: 10mm; }
+  @page { size: letter; margin: 7mm; }
   * { box-sizing: border-box; }
   body { margin: 0; color: #0d1f35; font: 9pt/1.35 "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
          -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .aviso { max-width: 196mm; margin: 6mm auto 0; padding: 3mm 4mm; border: 1px solid #a55a00; border-radius: 2mm;
            color: #7a4200; background: #fff8ec; font-size: 10pt; display: flex; gap: 4mm; align-items: center; justify-content: space-between; }
   .aviso button { font: inherit; padding: 2mm 5mm; border-radius: 2mm; border: 1px solid #0d1f35; background: #0d1f35; color: #fff; cursor: pointer; }
-  .pagina { display: grid; grid-template-columns: 98mm 98mm; grid-auto-rows: 84mm; width: 196mm; margin: 0 auto;
+  .pagina { display: grid; grid-template-columns: 98mm 98mm; grid-auto-rows: 86mm; width: 196mm; margin: 0 auto;
             break-after: page; page-break-after: always; }
   .pagina:last-of-type { break-after: auto; page-break-after: auto; }
-  /* 5 mm + 3 × 84 mm = 257 mm: cabe en carta con 10 mm de margen (259,4 mm). */
+  /* 5 mm + 3 × 86 mm = 263 mm: cabe en carta con 7 mm de margen (279,4 − 14 = 265,4 mm). */
   .pagina.con-prueba { grid-template-rows: 5mm; }
   .prueba { grid-column: 1 / -1; height: 5mm; display: flex; align-items: center; justify-content: center;
             background: #b00020; color: #fff; font-weight: 700; font-size: 10pt; letter-spacing: .04em; text-transform: uppercase; }
-  .recorte { position: relative; border: 0.3mm dashed #4a6080; margin: -0.15mm; padding: 3.5mm 4mm 4.5mm;
-             display: flex; flex-direction: column; gap: 1.6mm; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+  .recorte { position: relative; border: 0.3mm dashed #4a6080; margin: -0.15mm; padding: 3mm 4mm 4.5mm;
+             display: flex; flex-direction: column; gap: 1.1mm; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
   .tijera { position: absolute; top: -0.5mm; left: 2mm; font-size: 8pt; color: #4a6080; }
-  .logo-cr { height: 9mm; width: auto; align-self: center; }
+  .logo-cr { height: 8mm; width: auto; align-self: center; }
   .encabezado { text-align: center; font-size: 7.5pt; color: #4a6080; }
   .fila { display: flex; gap: 3mm; align-items: center; }
   .qr { flex: 0 0 29mm; width: 29mm; height: 29mm; }
   .qr svg { width: 29mm; height: 29mm; display: block; }
-  .datos { min-width: 0; display: flex; flex-direction: column; gap: 0.6mm; }
+  .datos { min-width: 0; display: flex; flex-direction: column; gap: 0.4mm; }
   .rotulo { font-size: 6.5pt; text-transform: uppercase; letter-spacing: .05em; color: #4a6080; }
   .codigo { font: 700 14pt/1.1 ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace; letter-spacing: .04em; white-space: nowrap; }
   .link { font: 7pt/1.25 ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace; word-break: break-all; }
   ol { margin: 0; padding-left: 4mm; font-size: 7.5pt; line-height: 1.3; }
-  ol li { margin: 0 0 0.4mm; }
+  ol li { margin: 0 0 0.1mm; }
   .pie { margin-top: auto; display: flex; justify-content: flex-end; align-items: center; gap: 1.5mm; font-size: 6pt; color: #4a6080; }
   /* El logo es casi cuadrado (1080 × 1070 px): alto fijo y ancho proporcional, sin encogerse. */
   .pie img { height: 5mm; width: auto; flex: none; }
