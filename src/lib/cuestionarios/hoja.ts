@@ -113,7 +113,7 @@ export function armarHoja(origen: string, recortes: readonly RecorteHoja[], opci
   .pagina.con-prueba { grid-template-rows: 5mm; }
   .prueba { grid-column: 1 / -1; height: 5mm; display: flex; align-items: center; justify-content: center;
             background: #b00020; color: #fff; font-weight: 700; font-size: 10pt; letter-spacing: .04em; text-transform: uppercase; }
-  .recorte { position: relative; border: 0.3mm dashed #4a6080; margin: -0.15mm; padding: 3.5mm 4mm 2.5mm;
+  .recorte { position: relative; border: 0.3mm dashed #4a6080; margin: -0.15mm; padding: 3.5mm 4mm 4.5mm;
              display: flex; flex-direction: column; gap: 1.6mm; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
   .tijera { position: absolute; top: -0.5mm; left: 2mm; font-size: 8pt; color: #4a6080; }
   .logo-cr { height: 9mm; width: auto; align-self: center; }
@@ -128,7 +128,8 @@ export function armarHoja(origen: string, recortes: readonly RecorteHoja[], opci
   ol { margin: 0; padding-left: 4mm; font-size: 7.5pt; line-height: 1.3; }
   ol li { margin: 0 0 0.4mm; }
   .pie { margin-top: auto; display: flex; justify-content: flex-end; align-items: center; gap: 1.5mm; font-size: 6pt; color: #4a6080; }
-  .pie img { height: 5mm; width: 5mm; }
+  /* El logo es casi cuadrado (1080 × 1070 px): alto fijo y ancho proporcional, sin encogerse. */
+  .pie img { height: 5mm; width: auto; flex: none; }
   @media screen {
     body { background: #e8edf3; padding-bottom: 8mm; }
     .pagina { background: #fff; margin-top: 6mm; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
