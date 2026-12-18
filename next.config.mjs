@@ -44,6 +44,13 @@ const withPWA = withPWAInit({
   // precachearía la redirección en vez de la pantalla.
   fallbacks: { document: '/~offline' },
 
+  // [TW-CESARROEL · B4] La fuente de los informes de César Roel
+  // (`public/cuestionarios/fuentes/*.otf`) NO se precachea: `.otf` no está
+  // excluida del matcher de `src/proxy.ts`, así que al instalar el worker sin
+  // sesión (en /login) el precache guardaría la redirección a /login en lugar
+  // de la fuente. Se pide a la red sólo al imprimir (ver la regla de abajo).
+  publicExcludes: ['!noprecache/**/*', '!cuestionarios/fuentes/**/*'],
+
   // Worker propio: el plugin compila `worker/index.js` aparte y lo importa desde
   // el `sw.js` generado. Es la única forma de añadir los oyentes `push` y
   // `notificationclick` sin editar código de Workbox, que se sobreescribe en
@@ -85,6 +92,13 @@ const withPWA = withPWAInit({
           || url.pathname.startsWith('/api/cuestionarios/')
           || url.pathname === '/cumplimiento/cuestionarios'
           || url.pathname.startsWith('/cumplimiento/cuestionarios/'),
+        handler: 'NetworkOnly',
+      },
+      {
+        // [TW-CESARROEL · B4] La fuente de los informes, siempre de la red: la
+        // regla de fuentes por defecto (CacheFirst) guardaría para siempre una
+        // redirección a /login si la sesión venció al imprimir.
+        urlPattern: ({ url }) => url.pathname.startsWith('/cuestionarios/fuentes/'),
         handler: 'NetworkOnly',
       },
       {

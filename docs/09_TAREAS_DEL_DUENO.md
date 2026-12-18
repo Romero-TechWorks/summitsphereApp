@@ -1374,6 +1374,8 @@ punta: `supabase/pruebas/b2_cuestionarios/punta_a_punta.sh`.
 
 ### `CR01` — Poner la llave secreta de Turnstile en Vercel · **Bloquea: que alguien envíe un cuestionario** 🆕 (8 dic 2026)
 
+✅ **Hecho** (8 dic 2026): llave en Production y Preview; probado con un envío real de la Guía III en el Preview.
+
 La pantalla pública de cuestionarios (`/c/[token]`) usa el **mismo widget de
 Turnstile** que `/login` (`A08`), pero aquí **no hay Supabase Auth de por
 medio**: quien comprueba el token es la propia app, en
@@ -1399,6 +1401,8 @@ de prueba (sitio `1x00000000000000000000AA`, secreta
 
 ✅ **`npm install` hecho** (8 dic 2026): `tsc`, `lint` y `build` quedan limpios. **Falta sólo** que `package-lock.json` vaya en el mismo commit que B3.
 
+✅ **Cerrada** (9 dic 2026): lock regenerado con npm 11 (conserva los 77 `libc`; el npm 10 local los borra), commit `b7fa392` y merge a `main`. En este repo, instalar con `npx npm@11 install …`.
+
 El panel de Summit (`/cumplimiento/cuestionarios`, B3) dibuja el QR de cada
 código de la Guía III **en el servidor** con la librería `qrcode` (aprobada
 para B3). `package.json` ya la declara, pero **el agente no instala
@@ -1414,6 +1418,8 @@ que va **en el mismo commit** que B3. Comprueba: `npx tsc --noEmit` y
 `npm run build` sin errores.
 
 ### `CR03` — Dar de alta a Manuel García como lector de la Guía I · **Bloquea: cargar el personal de la Guía I** 🆕 (8 dic 2026)
+
+✅ **Hecho** (9 dic 2026): Manuel dado de alta y comprobado en la app.
 
 La Guía I con nombre **sólo la ve Manuel García** (D12). La lista
 `cuest_lectores_gr1` nace vacía y **desde la app no se escribe**: es un
@@ -1434,6 +1440,8 @@ fila, en la aplicación de la Guía I **no aparece** la sección del personal pa
 nadie, y la API rechaza cargar personas o regenerar links (es a propósito).
 
 ### `CR04` — Límite de intentos por IP en Vercel para los cuestionarios · **Defensa extra, no bloquea** 🆕 (8 dic 2026)
+
+🟡 **A medias** (9 dic 2026): regla de `/c` publicada. La de `/api/cuestionarios/` pide plan de pago de Vercel: Charles lo ve con Summit.
 
 Adivinar un link (256 bits) o un código (60 bits) no es viable, pero un límite
 de intentos frena a quien lo intente y a un robot que martille la API. Un
@@ -1463,6 +1471,28 @@ la regla disparada. Pasado el minuto vuelve a responder `200`.
 
 ⚠️ Si el despacho reporta «Too Many Requests» el día de la aplicación (mucha
 gente detrás de la misma IP), sube el número de la primera regla; no la quites.
+
+### `CR05` — Revisar los informes de B4 e imprimir uno en tu Chrome · **Bloquea: entregar informes a César Roel** 🆕 (17 dic 2026)
+
+B4 (rama `roel-informes`) **no trae migración ni dependencias**. Trae la
+fuente **TeX Gyre Schola** (aprobada por ti, licencia GUST) en
+`public/cuestionarios/fuentes/` con su `GUST-FONT-LICENSE.txt`: va **en el
+mismo commit** que el código.
+
+1. Compara las muestras de `cesarRoel/trabajo/B4/muestras/` (PDF y la imagen
+   lado a lado con el `SGI-P-CA-01`).
+2. Ya desplegado: abre una aplicación cerrada → **Ver resultados e informes →
+   Informe del centro de trabajo**, teclea código `SGI-INF-AAAA-##`, emisión y
+   versión, y **Imprimir / guardar PDF**. En el diálogo: Carta, márgenes
+   «Predeterminados», **sin** «Encabezados y pies de página». Debe salir el pie
+   con «Página N de M» y «Confidencial» en cada hoja.
+3. Constancias y cuestionarios contestados de la Guía I: sólo los abre Manuel
+   (`CR03`); con otra cuenta deben dar «Esta pantalla no existe». En
+   «Cuestionarios contestados» primero se elige a la persona (o «Todas»).
+4. Con la Guía III **abierta**, el panel sólo enseña la participación; los
+   resultados (y sólo por grupo de trabajo) aparecen al cerrarla.
+
+Nada de lo tecleado se guarda: si se reimprime, se vuelve a teclear.
 
 ---
 

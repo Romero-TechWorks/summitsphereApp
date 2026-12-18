@@ -98,6 +98,44 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
     el CHECK de `notificaciones` (cambio de esquema).
   - Tareas del dueño: `CR02` (`npm install`), `CR03` (Manuel como lector de la
     Guía I), `CR04` (límite por IP en el Firewall de Vercel).
+  **B4** son los resultados y los documentos: `/cumplimiento/cuestionarios/[id]/`
+  `resultados` (panel, marca Summit), `informe` (Guía III, centro de trabajo,
+  sólo **cerrada**), `constancias` y `contestados` (Guía I, sólo su lector).
+  **Sin migración ni dependencias.** Lo que no se rompe:
+  - **El mínimo de 5 vive sólo en `lib/cuestionarios/informes/minimo.ts`**, con
+    supresión complementaria (lo oculto de un corte nunca suma 1–4: con total 11
+    y grupos 8+3 no sale ninguno). Total < 5: ni números ni «hay 3».
+  - ⚠️ **Sólo se publica el corte por grupo** (`CORTES_PUBLICADOS` en
+    `gr3.ts`): la supresión sólo protege dentro de un corte; con dos cortes
+    (grupo y antigüedad) se resta entre ellos. No añadir cortes sin rediseñarla.
+  - ⚠️ **Guía III: resultados sólo con la aplicación cerrada**, decidido en el
+    servidor (`leerResultadosGr3` ni lee filas si está abierta): en vivo, recargar
+    entre dos respuestas da los puntajes de quien acaba de contestar.
+  - Cálculo puro en `informes/gr3.ts` / `gr1.ts`: **no recalcula**, lee la
+    `calificacion` guardada; promedio con nivel por las tablas de la definición
+    (`nivelDe`, exportada) y se escribe **truncado** a un decimal (cortes enteros:
+    nunca contradice al nivel).
+  - Lecturas en `informes/lecturas.ts`, **con la sesión**: Guía III sólo por
+    `cuest_respuestas_gr3` (socios; el folio sólo para paginar y se tira) y Guía
+    I tras `cuest_soy_lector_gr1` en el servidor (si no, `notFound()`). En
+    `contestados` al navegador sólo van los nombres; las respuestas, con la Server
+    Function `contestados/acciones.ts` (repite las comprobaciones), sólo de quien
+    se elige o de todas. `notFound()` responde **200** con la pantalla 404:
+    `EsperaCache` del layout del dashboard no pinta nada en el servidor, así que la
+    página ya va en streaming; un 404 real pide revisar en `src/proxy.ts`.
+  - Documentos (`components/cuestionarios/informes/`): componentes puros con los
+    datos ya filtrados (D14). CSS propio `estiloRoel.ts` (TeX Gyre Schola de
+    `public/cuestionarios/fuentes/`, guinda `#943634`, pie en `@page`); la
+    tabla marco repite logo y título en cada hoja. El formulario de impresión
+    (código, emisión, versión, firmas) **no se guarda**; «Imprimir» copia el
+    documento a una ventana `about:blank`. Textos del formato en
+    `informes/textos.ts`, probados contra las fuentes.
+  - La fuente **no se precachea** (`publicExcludes` + `NetworkOnly` en
+    `next.config.mjs`): `.otf` no está excluido del matcher de `src/proxy.ts`.
+    Si el portal (sin sesión) monta los documentos, hay que excluirla allí.
+  - Pruebas: `informes.test.ts` y, con Supabase local + `npm run dev`,
+    `supabase/pruebas/b4_cuestionarios/punta_a_punta.sh` (Chrome sin ventana
+    aprieta «Imprimir»). Tarea del dueño: `CR05`.
 
 - ✅ **`20260929120000_alta_de_organizacion.sql` ESTÁ APLICADA** (tarea `G00b`,
   la **vigésima segunda**, 29 sep 2026, confirmada por el dueño). **Dar de alta un cliente

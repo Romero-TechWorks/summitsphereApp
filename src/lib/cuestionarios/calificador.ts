@@ -189,8 +189,11 @@ export type Calificado =
   | { ok: true; resultado: ResultadoConteo | ResultadoSuma }
   | { ok: false; errores: ErrorRespuesta[] }
 
-/** Nivel de `valor`: cuántos cortes alcanza (cada corte es límite inferior incluido). */
-function nivelDe(escala: Nivel[], cortes: number[], valor: number): Nivel {
+/**
+ * Nivel de `valor`: cuántos cortes alcanza (cada corte es límite inferior incluido).
+ * Exportada en B4: los informes dan nivel al PROMEDIO con las mismas tablas.
+ */
+export function nivelDe(escala: Nivel[], cortes: number[], valor: number): Nivel {
   const i = cortes.filter((c) => valor >= c).length
   const n = escala[i]
   return { id: n.id, etiqueta: n.etiqueta }

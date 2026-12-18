@@ -128,6 +128,15 @@ export default function CodigosGr3(props: {
         </div>
       )}
 
+      {(enviando === 'reponer' || repuestos.length > 0 || (confirmarReponer && noUsados > 500)) && (
+        // [B4, menor de B3] La serie de tandas vive sólo en este estado: si se
+        // recarga o se cierra, se pierde qué ya se repuso.
+        <Aviso tono="advertencia">
+          <strong>No recargues ni cierres esta página</strong> hasta terminar de reponer todas las tandas: lo ya
+          repuesto se recuerda sólo aquí.
+        </Aviso>
+      )}
+
       {props.estado !== 'cerrada' && repuestos.length > 0 && (
         <div>
           <Button

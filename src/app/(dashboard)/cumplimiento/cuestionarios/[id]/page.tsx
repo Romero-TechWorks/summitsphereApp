@@ -13,7 +13,8 @@ import { etiquetaEstado, nombreCuestionario, participacion } from '@/components/
 /**
  * `/cumplimiento/cuestionarios/[id]` — una aplicación [TW-CESARROEL · B3].
  *
- * Avance con `cuest_avance` (sólo números; nada de resultados: eso es B4). La
+ * Avance con `cuest_avance` (sólo números). Resultados y documentos: en
+ * `./resultados`, `./informe`, `./constancias` y `./contestados` [B4]. La
  * sección del personal de la Guía I **sólo aparece para su lector**
  * (`cuest_soy_lector_gr1`); a los demás ni se les menciona quién contestó.
  */
@@ -115,9 +116,17 @@ export default async function PaginaAplicacion({ params }: { params: Promise<{ i
         />
       )}
 
+      {a.estado !== 'borrador' && (
+        <div>
+          <Link href={`/cumplimiento/cuestionarios/${a.id}/resultados`} prefetch={false} style={{ fontWeight: 600 }}>
+            Ver resultados e informes →
+          </Link>
+        </div>
+      )}
+
       {a.estado === 'cerrada' && (
         <p style={{ margin: 0, fontSize: 13, color: 'var(--texto-dim)' }}>
-          Aplicación cerrada: ya no entra ninguna respuesta y no se puede reabrir. Los informes llegan en el bloque B4.
+          Aplicación cerrada: ya no entra ninguna respuesta y no se puede reabrir.
         </p>
       )}
     </div>
