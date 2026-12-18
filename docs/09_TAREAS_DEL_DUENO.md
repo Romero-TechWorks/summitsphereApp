@@ -1494,6 +1494,123 @@ mismo commit** que el código.
 
 Nada de lo tecleado se guarda: si se reimprime, se vuelve a teclear.
 
+### `CR06` — Ensayo en producción con respuestas falsas · **Bloquea: abrir el piloto con César Roel** 🆕 (18 dic 2026)
+
+Antes del piloto, tú (y Manuel, sentado contigo) ven en **producción** una
+aplicación cerrada con datos creíbles: panel, informe, constancias y
+cuestionarios contestados. Todo pasa en la **organización de demostración**
+(el lado de pruebas): el lado real no ve nada. Las respuestas falsas las mete
+un `.sql` que arma `supabase/pruebas/b5_ensayo/generar.ts` (rama
+`roel-ensayo`, en tu compu); otras 2 + 2 las contestas tú desde el teléfono.
+
+⚠️ **Lo que se siembra NO se borra.** Las aplicaciones abiertas o cerradas no
+se pueden borrar y se conservan 5 años (D9). Quedan del lado de pruebas, con
+nombres «Prueba Uno… Prueba Doce». Haz el ensayo **una sola vez**.
+
+**Preparación (una vez)**
+
+1. Tu cuenta de pruebas debe ser `socio` con `es_dev = true` (`A10`, paso 2).
+   Compruébalo en el *SQL Editor*:
+   `select correo, rol, es_dev from usuarios where correo = '<tu cuenta de pruebas>';`
+   → `socio | true`.
+2. Busca la organización de demostración:
+   `select id, razon_social from organizaciones where es_demo;`
+   Anota su `razon_social`.
+3. Hazte lector de la Guía I **en esa organización** (como `CR03`, pero con tu
+   cuenta de pruebas; Manuel no tiene cuenta de pruebas y ve todo contigo):
+   ```sql
+   insert into public.cuest_lectores_gr1 (org_id, usuario_id)
+   select o.id, u.id from public.organizaciones o, public.usuarios u
+    where o.razon_social = '<razón social del paso 2>' and o.es_demo
+      and u.correo = '<tu cuenta de pruebas>';
+   ```
+   Debe decir `INSERT 0 1`.
+
+**Crear las dos aplicaciones (en la app, con tu cuenta de pruebas)**
+
+4. *Cumplimiento → Cuestionarios* → la organización de demostración. Crea
+   **Guía III** con el preajuste **César Roel Abogados** y el periodo. Genera
+   **14 códigos**. Abre **«Ver los códigos»**, selecciona el texto y cópialo.
+   Imprime la hoja si quieres el QR. Ábrela con **14 convocados**.
+5. En tu compu, desde `summitApp/` en la rama `roel-ensayo`, crea el archivo
+   `supabase/pruebas/b5_ensayo/privado/credenciales.txt` (esa carpeta no
+   se sube a git) y pega los 14 códigos. Si los tecleas de la hoja, uno por
+   renglón; con o sin guiones, da igual.
+6. Saca la lista del personal: `node supabase/pruebas/b5_ensayo/generar.ts --lista`
+   (12 renglones, de «Prueba Uno» a «Prueba Doce»).
+7. Crea la **Guía I** (mismo preajuste y periodo). En «Pegar la lista del
+   personal» pega esos 12 renglones → **Cargar y generar links** → **Copiar
+   todos (nombre y link)** → pégalo en `credenciales.txt` debajo de los
+   códigos. Ábrela.
+8. Copia el id de cada aplicación: es lo que sigue a `/cumplimiento/cuestionarios/`
+   en la barra de direcciones.
+
+**Sembrar las respuestas falsas**
+
+9. En tu compu:
+   ```bash node supabase/pruebas/b5_ensayo/generar.ts --gr1 eb5f0a4c-a46b-4850-a6ec-9041b1c15b37 --gr3 1e95789b-26f3-489c-9e28-f8859743a289
+   ```
+   Debe decir `Listo: …/privado/ensayo.sql`, los **2 códigos sin usar** y
+   «Para contestar por /c: Prueba Once, Prueba Doce». Anota esos 2 códigos.
+10. Abre `privado/ensayo.sql`, copia **todo**, pégalo en el *SQL Editor* de
+    Supabase y **Run**. Debe salir una tabla de 2 renglones: Guía I con
+    `contestaron` **10** y Guía III con **12**.
+    Si sale `ENSAYO ABORTADO: …`, no se escribió nada: lee el motivo (no es de
+    demostración, no está abierta, ya tiene respuestas…) y corrígelo.
+11. Borra `privado/credenciales.txt` y `privado/ensayo.sql`.
+
+**Contestar 2 + 2 por `/c` (tu teléfono, con Turnstile real)**
+
+12. Guía III, con los 2 códigos del paso 9 (en `/c`, tecleados o con el QR):
+    responde **«Algunas veces» en todo** y **«No»** en las dos preguntas de
+    filtro. Grupo: en una, **Consultoría y Contact Center**; en la otra,
+    **Recepción y Archivo**. Tipo de puesto y antigüedad, los que quieras.
+13. Guía I, con los links de **Prueba Once** y **Prueba Doce** (están en lo que
+    copiaste en el paso 7): Prueba Once contesta **«Sí» en I.2 (Asaltos) y en
+    II.1**, «No» en todo lo demás; Prueba Doce, **«No»** en toda la Sección I.
+    En el consentimiento escribe el nombre de cada uno.
+
+**Revisar con las aplicaciones abiertas**
+
+14. *Ver resultados e informes* de la Guía III: Convocados **14**, Contestaron **14**,
+    Participación **100.0 %** y el aviso de que los resultados salen al
+    cerrar. **Ningún promedio ni grupo.**
+15. *Ver resultados e informes* de la Guía I: **5 de 12 requieren valoración clínica**
+    (Prueba Cuatro, Cinco, Seis, Siete y Once).
+16. Cierra las dos aplicaciones.
+
+**Revisar con las aplicaciones cerradas e imprimir**
+
+17. Guía III, resultados: calificación final promedio **101.1 (Alto)**;
+    distribución **Nulo 2 · Bajo 3 · Medio 3 · Alto 4 · Muy alto 2**; por
+    grupo, **sólo «Litigio, Amparos y Asistentes»** (6 respuestas, 106.0 Alto)
+    y el aviso de grupos ocultos. **No** deben aparecer Consultoría (5) ni
+    Recepción (3): Consultoría tiene 5, pero si se viera, Recepción (3) saldría
+    por resta. Eso es la supresión complementaria.
+18. Informe del centro de trabajo: **14 · 14 · 100.0 %** y el periodo; en la
+    tabla de Medio o más, **Factores propios de la actividad (Medio), Carga de
+    trabajo (Alto), Organización del tiempo de trabajo (Muy alto), Jornada de
+    trabajo (Alto) e Interferencia en la relación trabajo-familia (Alto)**.
+    Imprímelo como en `CR05`, pasos 2 a 4.
+19. Constancias de canalización: salen **5** (Cuatro, Cinco, Seis, Siete y
+    Once). Imprime una. Cuestionarios contestados: **12** personas.
+
+**Si en el paso 12 los grupos te quedaron distintos** (todo lo demás igual):
+
+| Tus 2 respuestas de la Guía III | Grupos que se ven | Ocultos |
+|---|---|---|
+| 1 en Consultoría y 1 en Recepción (lo indicado) | Litigio (6) | Consultoría (5, por complemento), Recepción (3) |
+| Las 2 en Litigio | Litigio (8) | Consultoría (4), Recepción (2) |
+| Las 2 en Consultoría | Litigio (6) | Consultoría (6, por complemento), Recepción (2) |
+| Las 2 en Recepción | Litigio (6) | Consultoría (4), Recepción (4) |
+| 1 en Litigio y 1 en Consultoría | Litigio (7) | Consultoría (5, por complemento), Recepción (2) |
+| 1 en Litigio y 1 en Recepción | Litigio (7) | Consultoría (4), Recepción (3) |
+
+Con otras respuestas en el paso 12 o 13, cambian la distribución, los
+promedios y el número de constancias; los 12 + 10 del `.sql` no cambian
+(`generar.ts --resumen` los lista). Probado de punta a punta en local:
+`supabase/pruebas/b5_ensayo/punta_a_punta.sh`.
+
 ---
 
 # Permanente

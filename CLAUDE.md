@@ -136,6 +136,14 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
   - Pruebas: `informes.test.ts` y, con Supabase local + `npm run dev`,
     `supabase/pruebas/b4_cuestionarios/punta_a_punta.sh` (Chrome sin ventana
     aprieta «Imprimir»). Tarea del dueño: `CR05`.
+  **B5** es el ensayo en producción (`supabase/pruebas/b5_ensayo/`): **sin
+  migración, sin dependencias y sin tocar `src/`**. `generar.ts` arma un `.sql`
+  (en `privado/`, fuera de git) que el dueño pega en el SQL Editor: un solo
+  `do`, con candados primero (`es_demo`, aplicación abierta y **sin
+  respuestas**, catálogos del preajuste) y luego **sólo** `cuest_enviar`, con la
+  calificación de `calificar()`. Por el candado, **el `.sql` va antes** de las
+  respuestas a mano por `/c`. Guion: `CR06` en `docs/09`; prueba local:
+  `punta_a_punta.sh`.
 
 - ✅ **`20260929120000_alta_de_organizacion.sql` ESTÁ APLICADA** (tarea `G00b`,
   la **vigésima segunda**, 29 sep 2026, confirmada por el dueño). **Dar de alta un cliente
