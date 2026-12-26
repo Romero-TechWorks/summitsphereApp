@@ -120,8 +120,8 @@ por nombre.
 
 # Paso 2 · Los sitios y los contactos de cada cliente
 
-> Parte de la tarea `B01`. **Bloquea: el alcance por centro de trabajo y el
-> portal del cliente.**
+> Parte de la tarea `B01`. **Bloquea: el alcance por centro de trabajo y las
+> cuentas de cliente.**
 
 ### Qué es
 
@@ -903,7 +903,7 @@ meter en el sistema.
 
 **Más adelante, cuando lleguen sus fases** — no hace falta ahora, pero ve
 juntándolo: el catálogo de cursos (se captura en la app, como las NOMs del
-Paso 14) y la decisión de qué ve el cliente en su portal.
+Paso 14) y la decisión de qué ve cada persona del cliente con su cuenta.
 
 ---
 
@@ -915,7 +915,7 @@ Paso 14) y la decisión de qué ve el cliente en su portal.
 | Revisar el reparto de clientes cuando alguien cambia de cuenta | Cuando pase |
 | Avanzar la etapa de los proyectos cuando avancen de verdad | El tablero vale lo que valga este dato |
 | Corregir el catálogo de normas cuando mejore un resumen | Subiendo el archivo otra vez; no duplica, actualiza |
-| Revocar el acceso al portal de un contacto que ya no está en el cliente | Cuando pase |
+| Dar de baja la cuenta de quien ya no trabaja en el cliente | **El mismo día** |
 
 ---
 

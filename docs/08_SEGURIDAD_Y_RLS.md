@@ -18,7 +18,7 @@ adentro. **Aquí eso sería una fuga.**
 | `consultor` | **Sólo sus organizaciones asignadas**, completas | Recomendado |
 | `auditor` | Sus organizaciones asignadas. Audita y levanta hallazgos; **no edita documentos del cliente** | Recomendado |
 | `administracion` | Datos comerciales y fiscales de toda la cartera. **No entra a expedientes técnicos** | **Obligatorio** |
-| `cliente` | Sólo su organización, sólo lectura. Rol reservado; hoy el cliente entra por el portal | Opcional |
+| `cliente` | Sólo su organización. ⚠️ **No dar cuentas hasta terminar `F06·B1`** (§5) | Obligatorio para el administrador de la empresa *(propuesta `POR-4`)* |
 
 ⚠️ **`administracion` y los expedientes técnicos.** Que la persona de facturación
 no vea los hallazgos de un cliente no es desconfianza: es reducir la superficie.
@@ -489,67 +489,32 @@ evidencia de auditoría de plantas industriales.
 
 ---
 
-## §5 · El portal del cliente
+## §5 · Las cuentas de cliente  [F06]
 
-`/portal/[token]` es **público**: sin cuenta, sin sesión, se abre desde un link de
-WhatsApp. Es la superficie más expuesta de toda la aplicación.
+⚠️ **Cambió el 26 dic 2026.** El portal público por enlace `/portal/[token]` no se
+construye: cada persona de la empresa entra con su cuenta. **Está por construir en
+`F06·B1`**; hasta entonces no se da ninguna cuenta con rol `cliente`.
 
-**El diseño de seguridad, en una frase: `anon` no tiene ninguna política operativa
-en toda la base.** Cero. El portal no consulta tablas.
-
-Todo entra por **una sola función**:
-
-```sql
-CREATE OR REPLACE FUNCTION portal_organizacion(p_token text)
-RETURNS jsonb
-LANGUAGE plpgsql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE v_org uuid; v_out jsonb;
-BEGIN
-  SELECT org_id INTO v_org FROM portal_tokens
-   WHERE token = p_token
-     AND revocado_en IS NULL
-     AND (expira_en IS NULL OR expira_en > now());
-
-  IF v_org IS NULL THEN RETURN NULL; END IF;
-
-  -- LISTA BLANCA, armada a mano. Ni un SELECT *.
-  SELECT jsonb_build_object(
-    'organizacion', (SELECT jsonb_build_object('nombre', nombre_comercial)
-                       FROM organizaciones WHERE id = v_org),
-    'avance',       (SELECT ... ),
-    'hallazgos',    (SELECT ... ),   -- folio, tipo, descripción, compromiso
-    'vencimientos', (SELECT ... )
-  ) INTO v_out;
-
-  RETURN v_out;
-END $$;
-
-REVOKE ALL ON FUNCTION portal_organizacion(text) FROM public;
-GRANT EXECUTE ON FUNCTION portal_organizacion(text) TO anon;
-```
+**El hueco de hoy:** `puedo_editar_org()` mira el `papel` de la asignación, no el rol.
+Un `cliente` asignado con un papel distinto de `lectura` podría editar su expediente.
 
 Las reglas:
 
-1. **Lista blanca, no filtro.** Cada campo que sale se escribe a mano. Un
-   `SELECT *` aquí publica mañana la columna que alguien agregue hoy.
-2. **Nada de finanzas, nada de notas internas, nada de otras organizaciones.**
-3. **El token se revoca y se regenera** desde la app. Un contacto que se va de la
-   empresa cliente deja de tener acceso ese día.
-4. **Registra cada acceso** (`ultimo_acceso_en`) — un token que nadie usa en seis
-   meses es un token que sobra.
-5. **La subida de evidencia desde el portal** pasa por una API route con
-   `service_role`, valida el token del lado del servidor, limita tipo y tamaño, y
-   marca el adjunto con `subido_desde = 'portal'`. Nunca se sube directo desde el
-   navegador del cliente.
-
-⚠️ El token va en la URL, y una URL se reenvía por WhatsApp. **No es una
-contraseña.** Por eso lo que hay detrás es exactamente lo que el cliente puede ver
-de su propio sistema, y nada más. Se dimensiona asumiendo que va a acabar en un
-grupo de WhatsApp con veinte personas.
+1. **La base decide, no la pantalla.** Todo permiso va en RLS, por organización y por
+   rol. Esconder un botón no es un permiso.
+2. **Lista blanca, no filtro.** El cliente ve lo que se decidió enseñar (`G02`). Montos,
+   notas internas, tareas de método y plantillas no salen, aunque sean de su organización.
+3. **`anon` sigue sin ninguna política operativa** en toda la base.
+4. **Dos tipos de empresa.** De **consultoría**: Summit lleva su expediente. De
+   **plataforma**: Summit entra sólo con soporte autorizado por la empresa, con
+   vencimiento y registro.
+5. **Quien deja la empresa pierde el acceso ese día.** La baja bloquea la cuenta en
+   `auth`, igual que con el personal de la firma. Se prueba también qué queda guardado
+   en su teléfono.
+6. **La evidencia que sube el cliente** limita tipo y tamaño, y queda marcada con
+   `subido_desde = 'portal'` y con quién la subió.
+7. **La prueba de aislamiento corre sola** en `rls-check.yml`: dos empresas, todos los
+   roles, tablas, Storage y RPC. Si una lee o escribe en la otra, no se publica.
 
 ---
 
@@ -590,8 +555,8 @@ Eso cae bajo la **LFPDPPP**. Lo mínimo, y no es opcional:
 - **Minimizar**: la CURP se guarda porque el formato oficial la pide, no "por si
   acaso". Nada de datos sensibles que no exija un entregable.
 - **Fotos**: la evidencia de auditoría capta personas trabajando. Buckets
-  privados, URL firmada de vida corta, y nunca en el portal salvo que el cliente
-  lo pida.
+  privados, URL firmada de vida corta, y en la pantalla del cliente sólo si
+  él lo pide.
 - **Borrado**: cerrar un cliente incluye un procedimiento de entrega y purga de
   sus datos personales. ⚠️ Choca con la regla de "nada se borra" — se resuelve
   **anonimizando** (el registro de la sesión de capacitación se queda; el nombre y

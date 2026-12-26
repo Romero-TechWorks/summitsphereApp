@@ -85,7 +85,6 @@ src/
     acciones/[id]/      una acción con su causa y sus tareas
     admin/              metas · finanzas · facturación · usuarios · bitácora · config
     asistente/          la oficina (excepción consciente, ver §2.1)
-  app/portal/[token]/   portal público del cliente, sin sesión
   app/api/
     users/              alta de usuarios con service_role
     push/               subscribe · send · test
@@ -121,7 +120,8 @@ supabase/migrations/    esquema versionado y aditivo
 
 Se navega con query string: `/auditorias?tab=hallazgos`. **Agregar una sección es
 una pestaña más en su dominio, no una carpeta nueva.** Las únicas rutas propias
-son las de detalle (`[id]`), el portal y `/asistente`.
+son las de detalle (`[id]`) y `/asistente`. La dirección de la pantalla del cliente
+se decide en el encargo de `F06·B2`.
 
 `/asistente` es una excepción consciente: cruza los siete dominios, así que no
 pertenece a ninguno. Vive en `src/app/(dashboard)/asistente/` —dentro del grupo de
@@ -298,7 +298,7 @@ Su `matcher` **excluye**:
 | `sw.js`, `workbox-*`, `worker-*`, `swe-worker-*`, `manifest.json` | Si el guard los redirige, el navegador recibe HTML donde espera JS y **el service worker no se registra en la pantalla de login** |
 | `monitoring` | Túnel de Sentry, va sin sesión a propósito |
 | `api/cron` | Lo dispara Vercel, llega sin sesión; se autentica con `CRON_SECRET` |
-| `portal` | El portal del cliente es público por definición |
+| `portal` | ⚠️ **Sobra desde el 26 dic 2026**: era del portal por enlace, que ya no se hace. Se quita en `F06·B1` |
 | `_next/static`, `_next/image`, imágenes | Estáticos |
 
 ⚠️ **Toda ruta pública nueva se suma a esta lista en el mismo commit que la crea.**
@@ -336,15 +336,17 @@ Trigger genérico `registrar_bitacora()` enganchado a cada tabla de dominio.
 Registra tabla, id, operación, `auth.uid()`, y el `jsonb` de antes y después. Se
 consulta traducida a lenguaje natural en `/admin?tab=bitacora`.
 
-### §8.5 · Portal del cliente
+### §8.5 · Cuentas de cliente  [F06]
 
-`/portal/[token]` es público y va excluido del matcher. El rol `anon` **no está en
-ninguna política operativa**: todo el portal entra por **una sola** función
-`SECURITY DEFINER`, `portal_organizacion(p_token)`, que devuelve un `jsonb` armado
-a mano — **lista blanca, no filtro**. El `service_role` sólo firma las fotos.
+⚠️ **Cambió el 26 dic 2026**: el portal por enlace `/portal/[token]` **no se construye**.
+Cada persona de la empresa entra **con su cuenta**, por el mismo login que la firma.
 
-⚠️ Nunca se consultan tablas desde el navegador del cliente ni se le abren
-políticas a `anon`: vería la cartera entera.
+- Los permisos los impone la base, por organización **y por rol**.
+- **Lista blanca, no filtro**: el cliente sólo ve lo que se decidió enseñar (`G02`).
+- `anon` **sigue sin ninguna política operativa**.
+- Summit entra a las empresas **de plataforma** sólo con soporte autorizado.
+
+El detalle, en [`08_SEGURIDAD_Y_RLS.md`](08_SEGURIDAD_Y_RLS.md) §5.
 
 ### §8.6 · Normas bajo licencia
 

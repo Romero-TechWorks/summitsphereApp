@@ -52,7 +52,7 @@ en [`../guias/`](../guias/00_INDICE_INFRAESTRUCTURA.md).
 | 05 | [Sistema de diseño](05_SISTEMA_DE_DISENO.md) | Paleta validada en contraste, tipografía, tokens y reglas de interfaz |
 | 06 | [Módulos funcionales](06_MODULOS_FUNCIONALES.md) | Cómo usa la app un consultor, un auditor y un cliente |
 | 07 | [Asistente y automatización](07_ASISTENTE_Y_AUTOMATIZACION.md) | Los Módulos A, B y C del plan de automatización, convertidos en trabajo ejecutable |
-| 08 | [Seguridad y RLS](08_SEGURIDAD_Y_RLS.md) | Roles, políticas por organización, portal público, secretos |
+| 08 | [Seguridad y RLS](08_SEGURIDAD_Y_RLS.md) | Roles, políticas por organización, cuentas de cliente, secretos |
 | 09 | [Tareas del dueño](09_TAREAS_DEL_DUENO.md) | Lo **técnico** que ningún programa puede hacer por ti: paneles, llaves, migraciones, buckets |
 | 10 | [Glosario](10_GLOSARIO.md) | Del vocabulario ISO al nombre de la columna |
 | 11 | [Tareas del cliente](11_TAREAS_DEL_CLIENTE.md) | Lo que se **captura dentro de la app** para poder empezar a usarla, paso a paso y con la navegación de cada pantalla |
@@ -60,6 +60,7 @@ en [`../guias/`](../guias/00_INDICE_INFRAESTRUCTURA.md).
 | 13 | [Especificación F05·B1 y B2](13_ESPECIFICACION_F05_B1_B2.md) | **Cómo se implementan** la matriz de obligaciones y los vencimientos: DDL, reglas, RPC, pantallas, migración y sus comprobaciones |
 | 14 | [Especificación F05·B3](14_ESPECIFICACION_F05_B3.md) | Capacitación: lo construido con las cuatro respuestas de Summit sobre el DC-3 |
 | 15 | [Insumos de la Fase 06](15_INSUMOS_FASE_06.md) | **Qué pedirle a Summit** para terminar la Fase 06: lo que ya tenemos, lo que falta, las decisiones con su código, el guion de cuatro sesiones y el mensaje para WhatsApp |
+| 16 | [Decisiones por fase](16_DECISIONES_POR_FASE.md) | El historial que vivía en `CLAUDE.md`: qué se decidió, por qué y qué se rompió. Se consulta por tema |
 
 ---
 

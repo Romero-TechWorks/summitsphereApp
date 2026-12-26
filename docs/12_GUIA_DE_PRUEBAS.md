@@ -62,7 +62,7 @@ de quien lee los reportes.
 | **Cumplimiento** | Matriz, Recorrido, Semáforo, Vencimientos y Catálogo de NOMs **sí están** (recorrido G). Falta el **informe de levantamiento** impreso |
 | **Capacitación** | ✅ **Está** (recorrido H). No genera DC-3 **a propósito**: los expide el proveedor y la app los registra |
 | **Admin**: metas, finanzas, facturación y bitácora | Fase 06. *Avisos*, *Configuración*, *Usuarios* y *Mi cuenta* sí están |
-| **Portal del cliente** | No existe todavía. Fase 06 |
+| **Cuentas de cliente** | No existen todavía. Fase 06 |
 | **Asistente** (🤖) | Fase 07, y está apagado de fábrica |
 
 Y dentro de lo que sí está:

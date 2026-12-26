@@ -12,6 +12,11 @@
 
 ---
 
+> ⚠️ **Actualizada el 26 dic 2026.** Cambiaron §0, §3, §5 y §7: el portal por enlace
+> pasó a **cuentas de cliente** y se sumó lo que hay que pedir para la **Fase 09 ·
+> Plataforma ISO 9001** (§4.6). Comercial, finanzas y facturación (§4.1 a §4.3)
+> quedan **pospuestos**: se conservan, pero **no se piden en estas sesiones**.
+
 ## Cómo usar esta hoja en una sesión
 
 1. **Se pide de más a propósito.** En las fases 03, 04 y 05, cada formato que
@@ -45,20 +50,16 @@
 
 | Bloque | Estado | Qué lo detiene |
 |---|---|---|
-| **B1 · Portal del cliente** | ❌ Sin empezar | **Ocho decisiones** (§3). Ningún archivo |
-| **B2 · Plantillas y reportes** | 🟡 Cinco imprimibles hechos; **seis más** por hacer | Casi todos los formatos **ya llegaron**. Faltan **dos documentos** y **nueve decisiones** (§2) |
-| **B3 · Usuarios** | ✅ Construido | Nada. 🧪 Probar en sesión (§5) |
-| **B3 · Configuración** | ✅ Construido | Nada. 🧪 Revisar logotipo, plazos y festivos (`G04`) |
-| **B3 · Bitácora legible** | ❌ Sin empezar | Dos decisiones cortas (§4.4) |
-| **B3 · Metas y comercial** | ❌ Sin empezar | **Todo**: no hay nada de Summit sobre esto todavía (§4.1) |
-| **B3 · Finanzas** | ❌ Sin empezar | **Todo**, y una decisión que cambia el alcance: si registran horas (§4.2) |
-| **B3 · Facturación CFDI** | ⏸️ Apagada de fábrica | Primero un **sí o no**. Si es sí, credenciales (§4.3) |
+| **B1 · Acceso seguro del cliente** | ▶️ Es el que sigue (desde el 26 dic 2026) | Nada para empezar: se construye con las propuestas de §3. `POR-9` se confirma en la sesión 3 |
+| **B2 · Pantalla del cliente** | ❌ Sin empezar | Las decisiones de §3 |
+| **B3 · Reportes de la firma** | 🟡 Cinco imprimibles hechos; **seis más** por hacer | **Dos documentos** y las decisiones de §2. `REP-5` (el acta) pasa a la Fase 09 |
 | **B4 · Buscador global** | ✅ Construido y aplicado | Nada. 🧪 Recorrido J de `docs/12` |
+| **B5 · Usuarios y Configuración** | ✅ Construidos | Nada. 🧪 Probar en sesión; revisar logotipo, plazos y festivos (`G04`) |
+| **B5 · Bitácora legible** | ❌ Sin empezar | Dos decisiones cortas (§4.4) |
+| Comercial, finanzas y CFDI | ⏸️ Pospuestos | Salieron de la fase el 26 dic 2026 |
 
-⚠️ **El criterio de cierre de la fase es el portal**: un coordinador de calidad
-de un cliente abre el enlace en su teléfono, ve su avance y sube una foto. **Hace
-falta un cliente real dispuesto a probarlo** (§3, `POR-8`), y eso se pide con
-tiempo.
+⚠️ **El criterio de cierre de la fase son los 2 pilotos**: una persona de cada empresa
+entra con su cuenta desde su teléfono, sube una foto y **no encuentra nada de la otra**.
 
 ---
 
@@ -76,7 +77,7 @@ No se vuelve a pedir. Se usa así:
 | **Análisis de Brechas Documentales** | Cliente 02 | **La matriz de requisitos vista como brechas**: «qué requisito no cubre ningún documento». Hoy Summit lo escribe a mano en Word | [serie CA §3](formatos_informeAuditorias/serie_CA_multinorma.md) |
 | **`F-SG-16`** Plan de Mejora + **`F-SG-17`** Base de datos de NC | Cliente 01 | Los dos candidatos a **«plan de acción»** —hay que decidir cuál es (`REP-4`)— | [F-SG-16](formatos_informeAuditorias/F-SG-16_plan_de_mejora.md) · [F-SG-17](formatos_informeAuditorias/F-SG-17_base_de_datos_nc.md) |
 | `F-SG-12`, `F-SG-09`, `F-SG-11`, `F-SG-03`, `F-SG-06` + `F-SG-07` | Cliente 01 | **Ya construidos**: informe de auditoría, programa anual, planeación y agenda, lista de asistencia, reporte de NC con su análisis de causa | README del catálogo |
-| **El diseño del portal** | Nosotros | Una sola función de «lista blanca»: el portal nunca consulta tablas, sólo recibe lo que se decidió enseñar | [`08` §5](08_SEGURIDAD_Y_RLS.md) |
+| **El principio de lista blanca** | Nosotros | El cliente sólo recibe lo que se decidió enseñar. El diseño de `08` §5 era para el portal por enlace: con cuentas se rehace en `F06·B1` | [`08` §5](08_SEGURIDAD_Y_RLS.md) |
 | **El módulo de facturación de JDM Built** | Proyecto hermano | Se hereda entero **si** se enciende, con sus trampas ya pagadas | `docs/02` · F06·B3 |
 | **Logotipo, datos y plazos de la firma** | Summit, en la app | El membrete de todos los reportes. **Se captura en *Admin → Configuración***, no se manda por archivo | `G04` |
 
@@ -87,13 +88,14 @@ No se vuelve a pedir. Se usa así:
   lista de `F06·B2`.
 - ❌ **El catálogo de NOMs y el de cursos** no se piden: los construye Summit en
   la app (decisión del 22 sep 2026).
-- ❌ **La Salud del SGC** del portal es Fase 08. El portal sale sin ella.
+- ❌ **La Salud del SGC** es Fase 08. La pantalla del cliente sale sin ella.
 
 ---
 
-## §2 · B2 — Reportes: qué falta
+## §2 · B3 — Reportes: qué falta
 
-Los **seis** reportes nuevos de la fase, y lo que le falta a cada uno:
+Los reportes nuevos, y lo que le falta a cada uno. El **acta de revisión por la
+dirección** se construye en la Fase 09 (`F09·B5`); los otros seis, en ésta:
 
 | Reporte | Formato | Datos en la app | Lo que falta |
 |---|---|---|---|
@@ -123,28 +125,28 @@ Los **seis** reportes nuevos de la fase, y lo que le falta a cada uno:
 
 ---
 
-## §3 · B1 — Portal del cliente: qué decidir (`G02`)
+## §3 · B1 y B2 — Cuentas de cliente: qué decidir (`G02`)
 
-⚠️ **Todo es decisión comercial, y es de Summit.** El enlace viaja por WhatsApp y
-**se diseña asumiendo que acaba en un grupo de veinte personas**: lo que se
-enseña ahí lo ve cualquiera que lo reciba reenviado.
+✅ **Ya decidido:** se entra **con cuenta**, una por persona (`D14`, 26 dic 2026).
 
 | # | Tipo | Pregunta | Por qué importa | Propuesta si no deciden |
 |---|---|---|---|---|
-| **POR-1** | ❓ | **¿Qué ve el cliente?** Marcar una por una: avance por norma · hallazgos abiertos · acciones y su avance · vencimientos próximos · semáforo de cumplimiento NOM · calendario de visitas · documentos aprobados · informes emitidos (auditoría, avance) · DC-3 pendientes | Cada renglón es una pieza de la lista blanca. Lo que no se marque **no sale**, ni por error | Avance, hallazgos abiertos, vencimientos, calendario y documentos aprobados (lo del plan) |
-| **POR-2** | ❓ | **Los hallazgos, ¿con cuánto detalle?** Sólo folio, tipo y fecha compromiso · también la descripción · también la evidencia objetiva y el responsable | La transparencia genera confianza, pero también la llamada del director a las 8 de la noche. `docs/09` · `G02` | Folio, tipo, descripción y fecha compromiso. Sin evidencia ni nombres |
-| **POR-3** | ❓ | **¿Qué puede HACER el cliente?** Subir evidencia de una acción · de una obligación o vencimiento (el estudio renovado) · aceptar o rechazar una NC · confirmar que recibió un informe | Cada acción es una escritura desde fuera, **sin cuenta**, y cada una se diseña aparte | Sólo subir evidencia de una acción (lo del criterio de cierre) |
-| **POR-4** | ❓ | **¿Un enlace por cliente, o uno por persona?** ¿Caduca (90 días, un año, nunca)? | Con uno por persona, cuando un contacto se va de la empresa se revoca **el suyo** sin molestar a los demás, y la bitácora dice quién subió qué | Uno por persona, sin caducidad, revocable |
-| **POR-5** | ❓ | **¿Un portal por organización o por sitio/planta?** | Un corporativo con tres plantas puede no querer que la planta A vea los hallazgos de la B | Por organización |
-| **POR-6** | ❓ | **La evidencia que sube el cliente, ¿quién la revisa y cómo se entera?** ¿Aviso al teléfono del consultor responsable? ¿Qué archivos se aceptan (fotos, PDF) y de qué tamaño? | Una foto que llega y nadie mira es peor que no tener portal | Aviso al responsable de la acción; fotos y PDF hasta 10 MB |
-| **POR-7** | ❓ | **¿El portal lleva aviso de privacidad o términos de uso?** ¿El de Summit? | El cliente sube fotos de su planta y de su gente sin cuenta. Enlaza con la deuda de datos personales (hueco 42) | Una línea con el enlace al aviso de privacidad de Summit, si lo tienen |
-| **POR-8** | 🔑🧪 | **Un coordinador de calidad real dispuesto a probarlo**, de ATELIER o de César Roel, con su permiso por escrito | **Es el criterio de cierre de la fase**: abrirlo en su teléfono sin instalar nada y subir una foto. Sin una persona real no se cierra | — Se pide con tiempo |
+| **POR-1** | ❓ | **¿Qué ve cada rol?** Marcar por rol (administrador, responsable, colaborador): avance por norma · hallazgos · acciones · vencimientos · semáforo NOM · calendario de visitas · documentos aprobados · informes emitidos · DC-3 pendientes | Cada renglón es una pieza de la lista blanca. Lo que no se marque **no sale** | Administrador y responsable, todo lo de la lista; colaborador, documentos aprobados y sus acciones |
+| **POR-2** | ❓ | **Los hallazgos, ¿con cuánto detalle?** Folio, tipo y fecha · también la descripción · también la evidencia y el responsable | La transparencia genera confianza, pero también la llamada del director a las 8 de la noche | Folio, tipo, descripción y fecha compromiso |
+| **POR-3** | ❓ | **¿Qué puede HACER en esta fase?** Subir evidencia de una acción · de un vencimiento · aceptar o rechazar una NC · confirmar que recibió un informe | Cada acción es una escritura que se diseña y se prueba aparte. Llevar su sistema completo es la Fase 09 | Sólo subir evidencia de una acción |
+| **POR-4** | ❓ | **¿Quién da de alta a la gente de la empresa?** ¿El segundo factor es opcional u obligatorio para el administrador? | El administrador ve todo lo de su empresa: si le roban la contraseña, se va completa | Summit crea al administrador y él a los demás. Segundo factor obligatorio sólo para él |
+| **POR-5** | ❓ | **¿Se separa por planta?** | Un corporativo puede no querer que la planta A vea los hallazgos de la B | No por ahora: por empresa |
+| **POR-6** | ❓ | **La evidencia que suben, ¿quién la revisa y cómo se entera?** ¿Qué archivos y de qué tamaño? | Una foto que llega y nadie mira es peor que no tener la pantalla | Aviso al responsable de la acción; fotos y PDF hasta 10 MB |
+| **POR-7** | ❓📄 | **Aviso de privacidad y contrato de encargado de datos**: ¿los tienen? | Suben datos de su empresa y de su gente. Sin esto no entran datos reales (`J04`) | — Los revisa Summit con su abogado |
+| **POR-8** | 🔑🧪 | **Los 2 pilotos**: empresa, plantas, persona responsable con correo y teléfono, y su permiso por escrito | Son el criterio de cierre (`G07`) | — Se pide con tiempo |
+| **POR-9** | ❓ | ⚠️ **¿Qué empresas puede ver Summit?** El documento de producto dice que Summit no ve los datos de las empresas salvo soporte autorizado; en consultoría sí lleva su expediente. ¿Qué es cada piloto? ¿Quién autoriza el soporte y cuánto dura? | **Es la que más cambia los permisos**: hoy un socio ve todo | Consultoría: Summit ve. Plataforma: sólo con permiso del administrador, 7 días y con registro |
+| **POR-10** | ❓ | **¿Summit emite la DC-3 o no?** El 23 sep 2026 dijeron que la emite un externo; el documento de producto dice que Summit es el agente capacitador | Si la emite, cambia capacitación. Si no, se corrige el documento | Se queda como está: la app **registra**, no genera |
 
 ---
 
-## §4 · B3 — Administración: qué falta
+## §4 · B5 — Administración: qué falta
 
-### 4.1 · Metas y comercial (`G05`)
+### 4.1 · Metas y comercial (`G05`) · ⏸️ POSPUESTO
 
 Hoy **no tenemos nada** de Summit sobre esto. Lo que el plan pide: metas de venta,
 embudo de propuestas y tasa de cierre.
@@ -158,7 +160,7 @@ embudo de propuestas y tasa de cierre.
 | **COM-5** | ❓ | **Las etapas del embudo y qué cuenta como «cerrado»** (propuesta enviada → negociación → ganada / perdida…). ¿Registran **por qué** se pierde una? | Sin etapas definidas no hay tasa de cierre |
 | **COM-6** | ❓ | **Las metas de venta**: ¿por mes o por año? ¿En pesos o en número de clientes? ¿Por socio, por servicio o de la firma entera? | Una meta mal definida es un tablero que nadie mira |
 
-### 4.2 · Finanzas (`G05`)
+### 4.2 · Finanzas (`G05`) · ⏸️ POSPUESTO
 
 La pregunta que tiene que contestar: **«¿este cliente nos deja dinero?»**.
 
@@ -170,7 +172,7 @@ La pregunta que tiene que contestar: **«¿este cliente nos deja dinero?»**.
 | **FIN-4** | 📄 | **Dónde viven hoy ingresos y gastos**: el Excel, CONTPAQi, el contador externo. **Un mes exportado**, de ejemplo | Decide si la app captura o **importa**. Capturar dos veces lo que ya lleva el contador es la manera más rápida de que nadie use el módulo |
 | **FIN-5** | ❓ | **¿Quién ve finanzas?** Propuesta: socio y administración, con segundo factor. Nunca un consultor | Confirma el candado antes de construirlo |
 
-### 4.3 · Facturación CFDI 4.0 (`G03`) — sólo si la quieren
+### 4.3 · Facturación CFDI 4.0 (`G03`) — sólo si la quieren · ⏸️ POSPUESTO
 
 ⚠️ **Primero la pregunta, después la lista.** Si la respuesta es «lo hace nuestro
 contador», **no se pide nada más** y el módulo se queda apagado.
@@ -201,6 +203,16 @@ contador», **no se pide nada más** y el módulo se queda apagado.
 | **ADM-2** | 🔑🧪 | **El logotipo** en PNG, y los datos de la firma | *Admin → Configuración* (`G04`) |
 | **ADM-3** | ❓🧪 | **¿Los plazos 15/30/60/90 días hábiles siguen valiendo?** Y **los días que la firma no trabaja** además de los de ley: Jueves y Viernes Santo, 12 de diciembre, cierre de fin de año | Idem. La app ya descuenta sola los festivos de ley |
 
+### 4.6 · Fase 09 — lo que conviene pedir desde ahora
+
+| # | Tipo | Qué | Para qué |
+|---|---|---|---|
+| **ISO-1** | 📄 | **El catálogo ISO 9001:2026**: número, título y resumen **redactado por Summit**, sin copiar el texto de la norma. ¿Quién lo escribe y para cuándo? | Sin él no arranca `F09·B1` (`J01`) |
+| **ISO-2** | 📄 | **El contenido de las plantillas**: campos, un ejemplo lleno y qué revisa el auditor. Empezar por contexto, partes interesadas, riesgos y objetivos | Son los formularios de la plataforma (`J02`) |
+| **ISO-3** | 📄 | **El sistema actual de cada piloto**, tal cual esté | Dice qué tan grande es la carga (`J03`) |
+| **ISO-4** | ❓ | **¿Los pilotos están certificados?** ¿En qué versión y cuándo es su próxima auditoría? | Si están en la 2015, su paso a la 2026 es parte de la prueba |
+| **ISO-5** | ❓ | **¿Quién hace la auditoría simulada y con qué criterio se aprueba?** | Es el cierre del MVP (`J05`) |
+
 ---
 
 ## §5 · Guion por sesión
@@ -225,20 +237,18 @@ app**, no sólo con notas.
   `REP-4`, `REP-2`, `REP-9`, `REP-5`, `REP-6`, `REP-7` y `REP-8`.
 - **Pedir:** `REP-3`, `REP-4` (uno entregado), `REP-5` (acta llena), `REP-10`.
 
-### Sesión 3 · Portal  *(con el socio; es decisión comercial)*
+### Sesión 3 · Cuentas de cliente  *(con el socio; es decisión comercial)*
 
 - **Enseñar** el criterio de cierre (§0) para aterrizar de qué se habla.
-- **Decidir** `POR-1` a `POR-7` con esta hoja delante, **renglón por
+- **Decidir** `POR-9` primero, y después `POR-1` a `POR-6`, **renglón por
   renglón**: si no lo marcan, no sale.
-- **Pedir** `POR-8`: el contacto real que lo va a probar.
+- **Pedir** `POR-7` y aclarar `POR-10`.
 
-### Sesión 4 · Comercial y finanzas  *(con el socio y administración)*
+### Sesión 4 · ISO 9001:2026 y pilotos  *(con el socio y quien domine la norma)*
 
-- **Pedir:** `COM-1`, `COM-3`, `COM-4`, `FIN-4`.
-- **Decidir:** `COM-5`, `COM-6`, `FIN-1`, `FIN-2`, **`FIN-3`**, `FIN-5`.
-- **Capturar** en la sesión: `COM-2`, qué servicio tiene cada cliente.
-- **Facturación:** sólo `FAC-0`. Si es sí, se agenda aparte para las
-  credenciales (`FAC-1` a `FAC-7`), **en persona**.
+- **Repasar** qué entra y qué no en la Fase 09 (`docs/02`).
+- **Pedir:** `POR-8`, `ISO-1`, `ISO-2`, `ISO-3`, con nombre y fecha de entrega.
+- **Decidir:** `ISO-4`, `ISO-5`.
 
 ---
 
@@ -262,35 +272,36 @@ Para mandar **antes** de las sesiones, de modo que lleguen con los archivos.
 Va con `*negritas*` de WhatsApp, para pegar tal cual.
 
 ```text
-Hola. Ya quedaron en la app el alta de usuarios, la configuración de la firma y el buscador. Para terminar la Fase 06 (portal del cliente, reportes y administración) necesito agendar cuatro sesiones cortas con ustedes, y que traigan algunas cosas.
+Hola, Manuel. Ya revisé el documento de la plataforma y lo integré al plan de la app. Queda en dos pasos: primero, que las empresas entren *con su propia cuenta y vean sólo lo suyo*; después, la *plataforma ISO 9001:2026* completa, probada con los 2 pilotos.
 
-La regla de siempre: *si algo no lo tienen, no lo hagan*. Me dicen "no tenemos" y lo proponemos nosotros. Lo que sí tengan, tal cual esté, aunque sea un Excel a medias.
+Ya empezamos con la parte de seguridad. Para lo que sigue necesito agendar cuatro sesiones cortas con ustedes. La regla de siempre: *si algo no lo tienen, no lo hagan*. Me dicen "no tenemos" y lo proponemos nosotros. Lo que sí tengan, tal cual esté.
 
 *1. CAPACITACIÓN (con el socio)*
-· La lista del equipo: nombre, correo, rol, teléfono y certificaciones tal como deben salir en los informes. Ese día les damos de alta y cada quien pone su contraseña.
+· La lista del equipo de Summit: nombre, correo, rol, teléfono y certificaciones tal como deben salir en los informes. Ese día les damos de alta.
 · El logotipo de Summit.
 
 *2. REPORTES*
-Ya tenemos casi todos los formatos (el template de informe y los informes de César Roel, la revisión por la dirección y la lista maestra de ATELIER). Lo que falta:
-· Un *plan de acción* que ya hayan entregado. Necesito saber cuál documento es exactamente, porque hay tres que se llaman parecido.
+· Un *plan de acción* que ya hayan entregado. Necesito saber cuál documento es, porque hay tres que se llaman parecido.
 · Un *acta de revisión por la dirección llena*, de cualquier cliente.
-· Si tienen un *informe de avance de un cliente de ISO 9001*, para ver si es la misma plantilla.
-· El *logotipo en vector* (SVG o PDF), los *colores oficiales* y la *tipografía* de Summit, si tienen manual de marca.
+· Si tienen, un *informe de avance de un cliente de ISO 9001*.
+· El *logotipo en vector* (SVG o PDF), los *colores oficiales* y la *tipografía*.
 Y una pregunta importante: ¿los informes los retocan en Word antes de mandarlos, o los mandan como salen?
 
-*3. PORTAL DEL CLIENTE*
-No hay que traer nada: son decisiones de qué ve el cliente y qué puede hacer desde su teléfono. Sí necesito que me presenten a *un coordinador de calidad de un cliente* (ATELIER o César Roel) dispuesto a probarlo cuando esté listo.
+*3. CUENTAS DE CLIENTE*
+Son decisiones, más un documento:
+· Qué ve y qué puede hacer cada persona de la empresa.
+· En qué casos puede Summit ver la información de una empresa y en cuáles sólo con su permiso.
+· Si ya tienen *aviso de privacidad* y *contrato de manejo de datos*, tráiganlos.
+· El documento dice que Summit emite las DC-3, y antes me habían dicho que las emite un externo. ¿Cuál es la correcta?
 
-*4. COMERCIAL Y FINANZAS (con el socio y administración)*
-· Su *catálogo de servicios*, con precios si lo tienen.
-· Cómo llevan hoy los *prospectos y propuestas* (el Excel o lo que usen) y *una cotización ya enviada*.
-· Dónde llevan *ingresos y gastos* hoy, y un mes de ejemplo exportado.
-Y dos preguntas para ir pensando: ¿registran las horas que cada consultor dedica a cada cliente? ¿Quieren facturar desde la app o lo sigue haciendo su contador?
-
-*⚠️ UNA COSA QUE NO SE MANDA POR AQUÍ*
-Si deciden facturar desde la app, el certificado de sello digital (CSD) y su contraseña me los entregan en persona. Nunca por WhatsApp ni por correo.
+*4. ISO 9001:2026 Y PILOTOS*
+· De cada *piloto*: empresa, plantas, persona responsable con correo y teléfono, y si está certificado, en qué versión.
+· Lo que cada piloto tenga hoy de su sistema: política, procesos, riesgos, indicadores, procedimientos.
+· Quién de ustedes va a escribir el *catálogo de cláusulas de la 2026* y los *ejemplos de las plantillas*. Con sus palabras: el texto de la norma no se puede copiar.
 
 *Y DOS PENDIENTES DE ANTES*
 · ¿De dónde salieron los PDF de las normas ISO de la carpeta de César Roel? Uno trae el nombre de un sitio de descargas.
 · Los códigos de proceso de ATELIER: sólo hay uno capturado.
+
+¿Qué días les acomodan? Me gustaría que fuera la semana del 4 de enero. Lo que marca las fechas es tener estas respuestas y los documentos.
 ```

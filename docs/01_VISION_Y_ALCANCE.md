@@ -135,7 +135,7 @@ proyecto: JDM Built es de **una instancia por taller** con RLS operativo abierto
 SummitApp es de **una instancia para toda la cartera** con RLS cerrado por
 organización. Ver [`08_SEGURIDAD_Y_RLS.md`](08_SEGURIDAD_Y_RLS.md).
 
-Y del plan `Automatización/` se hereda el destino: los **Módulos A, B y C**
+Y del plan `documentos/automatizacion/` se hereda el destino: los **Módulos A, B y C**
 (orquestación Microsoft, RAG documental y auditoría multimodal con gamificación)
 son las Fases 07 y 08 de este plan. Ver
 [`07_ASISTENTE_Y_AUTOMATIZACION.md`](07_ASISTENTE_Y_AUTOMATIZACION.md).

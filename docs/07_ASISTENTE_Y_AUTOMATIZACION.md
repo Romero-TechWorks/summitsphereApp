@@ -1,7 +1,7 @@
 # 07 · Asistente y automatización
 
 Este documento aterriza los **Módulos A, B y C** de
-`../../Automatización/Master_TechnicalInstructions.md` en trabajo ejecutable
+`../../documentos/automatizacion/Master_TechnicalInstructions.md` en trabajo ejecutable
 dentro de SummitApp.
 
 | Módulo original | Dónde vive aquí |

@@ -70,7 +70,7 @@ controles, no contenedores. [`../docs/05_SISTEMA_DE_DISENO.md`](../docs/05_SISTE
 | `lib/normas/` (NOMs) | F05 | Catálogo de obligaciones normativas |
 | `lib/plantillas/` | F03 | Entregables imprimibles |
 | `app/api/` | F04 en adelante | users · push · cron · fiscal · asistente · graph |
-| `app/portal/[token]/` | F06 | Portal público del cliente, sin sesión |
+| Pantalla del cliente | F06 | Con cuenta, no por enlace. Su ruta se decide en el encargo de `F06·B2` |
 | `lib/asistente/` | F07 | Proveedor, esquemas Zod, instrucciones, herramientas |
 
 ## Cuatro cosas que se rompen sin darse cuenta

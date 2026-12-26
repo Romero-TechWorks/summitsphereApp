@@ -1110,13 +1110,16 @@ se construyó B3 (`docs/14`):
 
 ---
 
-# FASE 06 · Portal y administración
+# FASE 06 · Cuentas de cliente y administración
 
-> ⚠️ **Lo que falta de la fase se pide con [`15_INSUMOS_FASE_06.md`](15_INSUMOS_FASE_06.md)**
-> (23 sep 2026): qué ya tenemos, qué falta, las decisiones con su código
-> (`REP-`, `POR-`, `COM-`, `FIN-`, `FAC-`, `BIT-`, `ADM-`), un guion para cuatro
-> sesiones con Summit y el mensaje listo para WhatsApp. Las tareas de abajo son
-> el resumen; **el detalle vive allá**.
+> ⚠️ **Replanteada el 26 dic 2026.** El portal por enlace pasó a **cuentas de
+> cliente**, y el producto que pidió Summit es la **Fase 09**. El detalle de lo que
+> se pide —con su código `REP-`, `POR-`, `BIT-`, `ADM-`, `ISO-`—, el guion de las
+> cuatro sesiones y el mensaje para WhatsApp viven en
+> [`15_INSUMOS_FASE_06.md`](15_INSUMOS_FASE_06.md).
+>
+> ⚠️ **No des de alta a nadie con rol `cliente` hasta que `F06·B1` esté en
+> producción.** Hoy, según el papel que se le asigne, podría editar su expediente.
 
 ### `G00` — Aplicar la migración del buscador global · **Bloquea: el buscador de la barra superior** · ✅ **HECHA** (23 sep 2026)
 
@@ -1200,23 +1203,23 @@ Levantamiento STPS (matriz NOM) y el Análisis de Brechas (matriz de requisitos)
    Añade los que la ley no fija: jornada electoral, Jueves y Viernes Santo,
    12 de diciembre, cierre de fin de año.
 
-### `G02` — Decidir qué ve el cliente en el portal · **Bloquea: el portal**
+### `G02` — Decidir qué ve y qué hace cada rol del cliente · **Bloquea: la pantalla del cliente** · 🔄 **REPLANTEADA el 26 dic 2026**
 
-⚠️ **Es una decisión comercial, no técnica.** Ocho puntos en `docs/15` §3, cada
-uno con una propuesta por si no se decide:
+⚠️ **Es una decisión comercial, no técnica.** En `docs/15` §3, cada punto con una
+propuesta por si no se decide:
 
-- **Qué ve** (`POR-1`) y **con cuánto detalle los hallazgos** (`POR-2`).
-  Transparencia total genera confianza — y también llamadas del director a las
-  8 de la noche. Es tu llamada.
-- **Qué puede hacer** sin cuenta (`POR-3`): subir evidencia, ¿y algo más?
-- **Un enlace por cliente o por persona**, y si caduca (`POR-4`); **por
-  organización o por planta** (`POR-5`).
-- **Quién revisa lo que sube el cliente** y cómo se entera (`POR-6`); **aviso de
-  privacidad** (`POR-7`).
-- 🔑 **Un coordinador de calidad real que lo pruebe** (`POR-8`). ⚠️ **Es el
-  criterio de cierre de la fase**: pídelo con tiempo.
+- **Qué ve** (`POR-1`), **con cuánto detalle los hallazgos** (`POR-2`) y **qué puede
+  hacer** (`POR-3`) cada rol: administrador, responsable del sistema y colaborador.
+- **Quién da de alta a la gente de la empresa** y si el segundo factor es obligatorio
+  (`POR-4`); si se separa **por planta** (`POR-5`).
+- **Quién revisa lo que sube el cliente** (`POR-6`) y el **aviso de privacidad y
+  contrato de datos** (`POR-7`).
+- ⚠️ **Qué empresas puede ver Summit** (`POR-9`): las de consultoría sí; las que sólo
+  usan la plataforma, únicamente con soporte autorizado.
 
-### `G03` — Si enciendes facturación · **Bloquea: sólo la facturación**
+✅ **Ya decidido** (`D14`, 26 dic 2026): el cliente entra **con cuenta**, no por enlace.
+
+### `G03` — Si enciendes facturación · ⏸️ **POSPUESTA** (26 dic 2026): después de la Fase 09, y para cobrar suscripciones
 
 ⚠️ **Primero la pregunta** (`FAC-0` en `docs/15` §4.3): ¿facturan desde la app o
 lo sigue haciendo su contador? Si es el contador, esta tarea se cierra sin hacer
@@ -1232,7 +1235,7 @@ nunca por WhatsApp ni correo.**
 una factura fiscal por accidente. Sólo cámbialas a producción cuando hayas emitido
 diez facturas de prueba correctas.
 
-### `G05` — Comercial y finanzas · **Bloquea: metas, embudo y finanzas de `/admin`** · 🆕 (23 sep 2026)
+### `G05` — Comercial y finanzas · ⏸️ **POSPUESTA** (26 dic 2026): salió de la Fase 06
 
 **No tenemos nada de Summit sobre esto todavía.** En `docs/15` §4.1 y §4.2:
 
@@ -1251,7 +1254,8 @@ diez facturas de prueba correctas.
 
 ### `G06` — Las cuatro sesiones con Summit · **Bloquea: el resto de la fase** · 🆕 (23 sep 2026)
 
-Capacitación · reportes · portal · comercial y finanzas, **en ese orden**. El
+Capacitación · reportes · cuentas de cliente · ISO 9001:2026 y pilotos, **en ese
+orden** (la 3 y la 4 cambiaron el 26 dic 2026). El
 guion de cada una, qué traer, qué preguntar y qué queda capturado al terminar,
 en `docs/15` §5. El mensaje para agendarlas y que lleguen con los archivos está
 en `docs/15` §7.
@@ -1260,6 +1264,51 @@ Aprovecha las mismas sesiones para lo que sigue abierto de antes (`docs/15` §6)
 **de dónde salieron los PDF de las ISO** (`N1`, regla 12), el Anexo A de 27001
 (`N2`), los **códigos de proceso** de ATELIER (`E05`) y la prueba de cierre de la
 Fase 05 en el teléfono.
+
+### `G07` — Los datos de los 2 pilotos · **Bloquea: cerrar la fase** · 🆕 (26 dic 2026)
+
+De cada empresa: razón social, plantas, la persona responsable de su sistema (nombre,
+correo y teléfono), su permiso por escrito para la prueba, y si es cliente de
+consultoría o sólo usará la plataforma (`POR-8`, `POR-9`).
+
+---
+
+# FASE 09 · Plataforma ISO 9001
+
+> Va **después de la 06 y antes de la 07**. El alcance está en
+> [`02_PLAN_DE_FASES.md`](02_PLAN_DE_FASES.md) · Fase 09.
+
+### `J00` — Mudanza de repositorio y despliegue · **Bloquea: que un piloto cargue su sistema real** · 🆕 (26 dic 2026)
+
+Se planea aparte. Alcanza al repositorio de GitHub, el proyecto de Vercel, variables,
+crons, dominio, respaldos y workflows. Las llaves las tecleas tú.
+
+### `J01` — El catálogo ISO 9001:2026 · **Bloquea: `F09·B1`** · 🆕 (26 dic 2026)
+
+Lo entrega Summit en el mismo `.md` de `B03`, con **resumen de su propia redacción**:
+el texto de la norma no se copia (regla 12). Se sube como **norma nueva**. ⚠️ **No
+corrijas la 2015 con este archivo**: el importador actualiza lo que ya existe, y los
+hallazgos emitidos citarían otra cosa.
+
+### `J02` — El contenido de las plantillas · **Bloquea: `F09·B3`** · 🆕 (26 dic 2026)
+
+Por cada plantilla del núcleo: sus campos, un ejemplo lleno y la guía corta de qué
+revisa el auditor. La lista está en el documento de producto, «Biblioteca de plantillas».
+
+### `J03` — El sistema actual de cada piloto · **Bloquea: la prueba del MVP** · 🆕 (26 dic 2026)
+
+Lo que hoy tengan, tal cual esté: política, procesos, riesgos, indicadores y
+procedimientos. Dice qué tan grande es la carga.
+
+### `J04` — Aviso de privacidad y contrato de datos · **Bloquea: la prueba de cierre de la Fase 06** · 🆕 (26 dic 2026)
+
+⚠️ **Se necesita antes de que entre el primer piloto**, no al final de la Fase 09.
+Summit los revisa con su abogado: aviso de privacidad y contrato de encargado de datos
+con cada empresa (LFPDPPP).
+
+### `J05` — Acordar la auditoría simulada · **Bloquea: cerrar la Fase 09** · 🆕 (26 dic 2026)
+
+Quién la hace, cuándo y con qué criterio se da por aprobada.
 
 ---
 
@@ -1620,7 +1669,7 @@ promedios y el número de constancias; los 12 + 10 del `.sql` no cambian
 | Verificar que el respaldo de anoche corrió | Semanal — un vistazo a GitHub Actions |
 | Revisar la prueba de restauración | Mensual — llega sola; si falla, avisa |
 | Revisar los avisos de seguridad de Supabase | Mensual — Advisors → Security |
-| Revocar tokens de portal de contactos que ya no están | Cuando cambie alguien en el cliente |
+| Dar de baja las cuentas de quien deja la empresa cliente | Cuando cambie alguien en el cliente |
 | Revisar el gasto de los modelos | Mensual, si el asistente está encendido |
 | Reindexar la biblioteca al corregir una norma (`H05`) | Cada vez |
 | Rotar el token de GitHub | Anual |

@@ -68,3 +68,7 @@ yarn-error.log*
 # ⚠️ Dentro va Normas/*.pdf con el TEXTO ÍNTEGRO de ISO 9001/27001/37001/37301:
 # obra protegida, regla 12 de CLAUDE.md. No entra al repositorio ni a la base.
 /docs/nuevosFormatos/
+
+# TW-CESARROEL · B5: credenciales del ensayo y el .sql que genera (links y
+# códigos de un solo uso). Nunca al repositorio.
+/supabase/pruebas/b5_ensayo/privado/

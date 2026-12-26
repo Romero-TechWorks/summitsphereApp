@@ -8,8 +8,10 @@ estar aplazado con motivo.
 
 ## Cómo leer este plan
 
-- **Nueve fases**, de la 00 a la 08. Cada una entrega **algo usable**, no un
-  avance interno. La regla es dura: si al cerrar una fase nadie de la firma puede
+- **Diez fases**, de la 00 a la 09. ⚠️ **El orden de trabajo es 06 → 09 → 07 → 08**
+  (decisión del dueño, 26 dic 2026): la 09 entró después y no se renumeró nada,
+  porque los códigos `F07` y `F08` ya se citan en todo el proyecto.
+  Cada una entrega **algo usable**, no un avance interno. La regla es dura: si al cerrar una fase nadie de la firma puede
   hacer algo nuevo con la app, la fase estaba mal definida.
 - Cada fase tiene **bloques** (`F03·B2`). Un bloque es una unidad de trabajo que
   cabe en un commit coherente y se puede probar sola.
@@ -23,7 +25,9 @@ estar aplazado con motivo.
   alcance, equipo— vive desde el 25 ago 2026 en
   [`11_TAREAS_DEL_CLIENTE.md`](11_TAREAS_DEL_CLIENTE.md), escrito paso a paso para
   quien no programa. Las claves (`B01`, `C01`…) siguen resolviendo desde `09`.
-- Las estimaciones son **semanas de una persona a tiempo completo** apoyada por un
+- ⚠️ **Las semanas de las fases 00 a 05 son la estimación original, no lo que tardaron.**
+  El ritmo real y el calendario vigente están abajo, en «Ritmo real» (26 dic 2026).
+- Las estimaciones originales son **semanas de una persona a tiempo completo** apoyada por un
   agente de código. Con dos personas la ruta crítica no se divide a la mitad: las
   fases 01→02→03 son secuenciales porque cada una construye sobre el modelo de la
   anterior.
@@ -58,24 +62,49 @@ FASE 04 · ACCIONES Y SEGUIMIENTO ───────────────�
         ├──────────────┬─────────────────┐
         ▼              ▼                 ▼
 FASE 05 ·        FASE 06 ·          (pueden solaparse)
-CUMPLIMIENTO     PORTAL Y ADMIN
-Y CAPACITACIÓN   3 sem
+CUMPLIMIENTO     CUENTAS DE CLIENTE
+Y CAPACITACIÓN   4 sem
 3 sem
         └──────────────┴─────────────────┘
                        │
                        ▼
-FASE 07 · ASISTENTE ─────────────────────────────── 5 sem
+FASE 09 · PLATAFORMA ISO 9001 ────────────────────── 7 sem
+   mudanza · norma 2026 · contexto → riesgos → objetivos
+   → indicadores · plantillas · revisión · 2 pilotos
+                       │
+                       ▼
+FASE 07 · ASISTENTE ─────────────────────────────── 3 sem
    biblioteca normativa · RAG · chat · informes
    evidencia multimodal · generación de documentos
                        │
                        ▼
-FASE 08 · AUTOMATIZACIÓN EXTERNA ────────────────── 5 sem
+FASE 08 · AUTOMATIZACIÓN EXTERNA ────────────────── 2 sem
    MS Graph · buzón de evidencia · gamificación · despachador
 ```
 
-**Total: ~30 semanas** (≈ 7 meses) para el alcance completo.
-**Primera versión útil en producción: fin de Fase 04** (~12 semanas). A partir de
-ahí la firma ya trabaja en la app mientras se construye el resto.
+**Lo que falta: 16 semanas de calendario** (26 dic 2026 – 16 abr 2027), confirmadas por el
+dueño el 26 dic 2026. **Primera versión útil en producción: fin de Fase 04.** A partir de ahí la
+firma ya trabaja en la app mientras se construye el resto.
+
+### Ritmo real  ← *medido en git el 26 dic 2026*
+
+| Fase | Estimado | Real | Qué marcó el ritmo |
+|---|---|---|---|
+| 00 | 2 sem | **1 día** (20 ago) | — |
+| 01 | 3 sem | **1 día** (21 ago) | — |
+| 02 | 4 sem | **1 día** (22 ago) | — |
+| 03 | 3 sem | **8 días** (24–31 ago) | Llegó el formato `F-SG-12` el 30 ago |
+| 04 | 2 sem | **8 días** (2–9 sep) | Llegó el `P-SG-05` el 7 sep |
+| 05 | 3 sem | **2 días** (22–23 sep) | Incluye además parte de la 06 |
+| **00 a 05** | **17 sem** | **5 semanas de calendario**, con 10 días de commits | Los documentos de Summit |
+
+Los cuestionarios NOM-035 lo confirman con revisión independiente: B0 a B3 en un día (8 dic),
+B4 y B5 en dos (17–18 dic).
+
+**Regla para estimar:** un bloque, con encargo, construcción, revisión y prueba del dueño, toma
+**de medio día a dos días**. Lo que manda es cuándo llegan las decisiones y los documentos de
+Summit, y cuánto tarda un piloto en usar la app. Por eso el calendario se cuenta por semanas
+y no por días de construcción.
 
 ---
 
@@ -1409,63 +1438,83 @@ bloquearlo (`docs/09` · `F03`).
 
 ---
 
-# FASE 06 · Portal del cliente y administración
+# FASE 06 · Cuentas de cliente y administración
 
-> **3 semanas.** Puede solaparse con la Fase 05.
-> Es la fase que hace visible el valor entregado — y la que le cobra.
+> **4 semanas** (26 dic 2026 – 22 ene 2027). `B1` y la bitácora de `B5` empiezan el 26 dic, sin esperar
+> a Summit; las sesiones son del 4 al 8 de enero, la pantalla y los reportes hasta el 15, y los pilotos hasta el 22.
+> Es la fase que le abre la puerta al cliente **sin que vea lo de otro**.
 
-## F06·B1 — Portal del cliente
+⚠️ **Replanteada el 26 dic 2026** (decisión del dueño). Summit pidió una
+plataforma donde cada empresa lleve su propio sistema: el correo y el documento de
+producto están en `summitSphere/documentos/modulo_clientes/` (fuera de este repositorio). La 06 se queda con **el acceso y la
+seguridad**; el producto es la **Fase 09**. Lo que cambió:
 
-`/portal/[token]` — **público, sin cuenta, sin instalar nada.** Se manda por
-WhatsApp.
+- **Portal por enlace `/portal/[token]` → cuentas con correo y contraseña.** Queda
+  resuelta la `D14` de TW-CESARROEL: es **con cuenta**.
+- **Metas, embudo, finanzas y CFDI se posponen** (ver «Lo que se aplaza»).
+- **El acta de revisión por la dirección pasa a `F09·B5`**: necesita los objetivos.
 
-- Qué ve: avance de su sistema por norma, sus hallazgos abiertos con fecha
-  compromiso, sus vencimientos próximos, su calendario de visitas, sus documentos
-  aprobados, y su **Salud del SGC** (el puntaje que la Fase 08 pone a correr).
-- Qué puede hacer: **subir evidencia** de una acción, sin cuenta.
-- ⚠️ **Seguridad:** `anon` no está en ninguna política operativa. Todo el portal
-  entra por **una sola** función `SECURITY DEFINER`, `portal_organizacion(p_token)`,
-  que devuelve un `jsonb` armado a mano — **lista blanca, no filtro**. Nunca se
-  consultan tablas desde el navegador del cliente. §8.5.
-- El token se revoca y se regenera desde la app.
+✅ Los demás documentos y `CLAUDE.md` ya describen las cuentas (26 dic 2026). Si alguno
+todavía habla del portal por enlace, mandan este plan y `docs/15`.
 
-## F06·B2 — Plantillas y reportes
+## F06·B1 — Acceso seguro del cliente
 
-- Catálogo de plantillas en código + configuración por firma en `config_firma`.
-- Entregables imprimibles: informe de auditoría, informe mensual de avance, matriz
-  de requisitos, lista maestra de documentos, matriz de aplicabilidad NOM, plan de
-  acción, ~~constancia DC-3~~, acta de revisión por la dirección, **informe de
-  levantamiento STPS** (el pendiente de F05·B1).
-  ⚠️ **La constancia DC-3 salió de la lista** el 23 sep 2026: Summit no la emite
-  (`F03`). Lo que falta para cada reporte, en
-  [`15_INSUMOS_FASE_06.md`](15_INSUMOS_FASE_06.md) §2.
-- Con la identidad de Summit: la esfera, la paleta, la tipografía.
+⚠️ **Va primero y completo. Ninguna persona de un cliente recibe cuenta antes.**
 
-## F06·B3 — Administración de la firma
+**Se construye ya, con las propuestas de `docs/15` §3** (`POR-1` a `POR-6` y `POR-9`). En la duda, lo
+más cerrado. Lo que Summit cambie en las sesiones del 4 al 8 de enero se ajusta antes de `B2`.
 
-- **Metas y comercial**: metas de venta, embudo de propuestas, tasa de cierre.
-- **Finanzas**: ingresos por proyecto, gastos, rentabilidad por cliente y por
-  consultor. La pregunta que contesta: *¿este cliente nos deja dinero?*
-- **Facturación CFDI 4.0**: ⚠️ **módulo apagado de fábrica**. Se enciende cuando el
-  dueño lo pida y con las credenciales del PAC cargadas. Hereda entero el módulo
-  de JDM Built — incluidas todas sus trampas documentadas (cadena original desde
-  el XSLT, `KeyInfo` con `RSAKeyValue` en cancelación, `customid` en el reintento,
-  razón social sin régimen de capital).
-- **Usuarios** ✅ *código listo, 23 sep 2026*: alta con **contraseña temporal**
-  que la persona cambia al entrar (decisión del dueño), roles, reseteo y baja.
-  Va por `/api/users` con `service_role` porque toca `auth.users`, y **la baja
-  bloquea la cuenta en `auth`**: `activo = false` a secas no le cerraba la puerta
-  a un consultor, porque `mis_organizaciones()` no mira `activo`. La asignación a
-  organizaciones **se queda en la pestaña Equipo** del expediente.
-- **Bitácora**: la consulta de `audit_logs` en lenguaje natural.
-- **Configuración** ✅ *código listo, 23 sep 2026*: datos de la firma, **logotipo
-  incrustado** (un `data:` dentro de la fila, para que el membrete salga sin
-  señal) y **plazos por defecto conectados**: el formulario del hallazgo propone
-  la fecha compromiso con días hábiles y el calendario de la LFT, más los
-  festivos que añada la firma. ⚠️ **Los módulos encendidos NO se pintaron**:
-  ninguno de los cuatro existe en el código todavía, y cuatro casillas que no
-  encienden nada son un interruptor muerto (regla 11). Cada casilla llega con
-  su módulo.
+- **Permisos por rol, impuestos en la base.** Hoy `puedo_editar_org()` sólo mira
+  el `papel` de la asignación, no el rol: un usuario `cliente` asignado con un papel
+  distinto de `lectura` **podría editar su expediente**. Se cierra aquí.
+- **Roles del cliente.** La estructura admite los del documento de producto; en
+  esta fase se encienden **administrador, responsable del sistema y colaborador**.
+  Dueño de proceso y auditores llegan en la 09, con las pantallas que usan.
+- **Lista blanca, no filtro.** El cliente ve lo que se decidió enseñar (`G02`).
+  Lo interno de la firma —montos, tareas de método, bitácora del proyecto,
+  plantillas— no sale aunque sea de su organización.
+- **Privacidad frente a Summit.** Hoy el `socio` ve toda la cartera. Se distingue
+  la empresa **de consultoría** (Summit lleva su expediente) de la **de plataforma**
+  (lo lleva ella): en la segunda, Summit entra sólo con **soporte autorizado**, con
+  vencimiento y registro.
+- **Bitácora completa.** `audit_logs` rechaza UPDATE y DELETE, pero falta cubrir
+  `TRUNCATE` y sumar las tablas que hoy no se registran:
+  - ⚠️ **`mediciones`**: quedó fuera a propósito en la Fase 02, para no llenar la bitácora de
+    números. **Se revierte** (26 dic 2026): corregir una medición **sobrescribe la anterior y
+    no deja rastro**, y ese número decide si un indicador cumple. El ruido se resuelve con
+    un filtro en la pantalla, no dejando de guardar.
+  - Alcance, equipo y agenda de auditorías, `cambios_sgc_documentos`, y los catálogos
+    `norma_clausulas` y `nom_requisitos`, que quedaron fuera por el volumen al importar.
+  - **Siguen fuera, con motivo:** las respuestas y códigos de los cuestionarios, por el
+    **anonimato**; los historiales, que ya son bitácora; y notificaciones y preferencias.
+- **Respaldo de fotos y adjuntos**, que la copia diaria no incluye, y una restauración de
+  prueba. Antes de que entre un piloto.
+- **Quitar `portal` de las rutas públicas** del `matcher` de `src/proxy.ts`. Quedó reservado para el
+  portal por enlace: cualquier pantalla que se cree ahí nacería **sin pedir sesión**.
+- **Prueba de aislamiento automática** en `rls-check.yml`: dos empresas, todos los
+  roles, tablas, Storage y RPC. Ninguna lee ni escribe en la otra.
+
+## F06·B2 — La pantalla del cliente
+
+- Entra con su cuenta y ve sólo su empresa: avance por norma, hallazgos,
+  vencimientos, calendario y documentos aprobados, según `G02`.
+- **Sube evidencia** de una acción; el responsable de Summit recibe el aviso.
+- El administrador de la empresa da de alta y de baja a **su** gente.
+- Aviso de privacidad al entrar por primera vez.
+- Los cuestionarios e informes NOM-035 se pueden montar aquí después: ya cuelgan
+  de `org_id`.
+
+## F06·B3 — Reportes de la firma
+
+- Imprimibles que faltan: informe de avance, matriz de requisitos, lista maestra de
+  documentos, matriz de aplicabilidad NOM, plan de acción e **informe de
+  levantamiento STPS** (pendiente de F05·B1). Con la identidad de Summit. Lo que
+  falta de cada uno, en [`15_INSUMOS_FASE_06.md`](15_INSUMOS_FASE_06.md) §2.
+- ⚠️ **La constancia DC-3 no está en la lista**: Summit no la emite (`F03`, 23 sep
+  2026). El documento de producto dice lo contrario; se aclara en `POR-10`.
+
+⚠️ En los textos anteriores al 26 dic 2026, «`F06·B1`» es el portal, «`F06·B2`» los
+reportes y «`F06·B3`» la administración, que ahora es `F06·B5`.
 
 ## F06·B4 — Buscador global  ✅ *código listo, 23 sep 2026 · migración `G00` por aplicar*
 
@@ -1488,36 +1537,131 @@ proyectos, documentos, hallazgos, acciones y obligaciones. Por **prefijo**
   Postgres leía `AUD-2026-001` como `aud` y los enteros negativos `-2026` y
   `-001`, y ningún folio casaba. Lo destapó la prueba en Docker.
 
+## F06·B5 — Administración de la firma
+
+- **Usuarios** ✅ *código listo, 23 sep 2026*: alta con **contraseña temporal**
+  que la persona cambia al entrar (decisión del dueño), roles, reseteo y baja.
+  Va por `/api/users` con `service_role` porque toca `auth.users`, y **la baja
+  bloquea la cuenta en `auth`**: `activo = false` a secas no le cerraba la puerta
+  a un consultor, porque `mis_organizaciones()` no mira `activo`. La asignación a
+  organizaciones **se queda en la pestaña Equipo** del expediente.
+- **Configuración** ✅ *código listo, 23 sep 2026*: datos de la firma, **logotipo
+  incrustado** (un `data:` dentro de la fila, para que el membrete salga sin
+  señal) y **plazos por defecto conectados**: el formulario del hallazgo propone
+  la fecha compromiso con días hábiles y el calendario de la LFT, más los
+  festivos que añada la firma. ⚠️ **Los módulos encendidos NO se pintaron**:
+  ninguno de los cuatro existe en el código todavía, y cuatro casillas que no
+  encienden nada son un interruptor muerto (regla 11). Cada casilla llega con
+  su módulo.
+- **Bitácora**: la consulta de `audit_logs` en lenguaje natural.
+
 ### Criterio de cierre — Fase 06
 
-> El consultor manda por WhatsApp el link del portal al coordinador de calidad del
-> cliente. El coordinador lo abre en su teléfono **sin instalar nada ni crear
-> cuenta**, ve que su sistema va al 62%, que tiene 4 hallazgos abiertos y que su
-> estudio de ruido vence en 45 días, y sube desde ahí la foto del registro que le
-> pidieron. En la app de Summit, esa foto aparece adjunta a la acción — y en la
-> bitácora dice que la subió el portal, no un usuario.
+> Una persona de cada uno de los **2 pilotos** entra desde su teléfono con su
+> cuenta, ve el estado de su empresa y sube la foto de un registro. En la app de
+> Summit, esa foto aparece adjunta a la acción y la bitácora dice **quién** la subió.
+> **Ninguna de las dos encuentra nada de la otra empresa**, ni buscándolo por folio
+> ni abriendo su dirección directa, y la prueba automática lo confirma.
 
 ### Tareas del dueño — Fase 06
 
-⚠️ **Replanteadas el 23 sep 2026 en
-[`15_INSUMOS_FASE_06.md`](15_INSUMOS_FASE_06.md)**, que es la hoja para las
-sesiones con Summit.
+El detalle, en [`09_TAREAS_DEL_DUENO.md`](09_TAREAS_DEL_DUENO.md) y
+[`15_INSUMOS_FASE_06.md`](15_INSUMOS_FASE_06.md).
 
-`G00` ✅ Migración del buscador. `G01` Reportes: los formatos **ya llegaron casi
-todos**; faltan un plan de acción y un acta de revisión llena, la identidad
-visual y nueve decisiones —dos de ellas cambian todos los reportes: formato de
-quién y si se retocan en Word—. `G02` Definir qué ve y qué hace el cliente en el
-portal (decisión comercial, ocho puntos) y **conseguir un coordinador real que lo
-pruebe**. `G03` Facturación: primero si la quieren; después PAC y CSD. `G04`
-Revisar la configuración de la firma. `G05` Comercial y finanzas: catálogo de
-servicios, embudo, metas, y **si registran horas por consultor**. `G06` Las
-cuatro sesiones.
+`G00` ✅ Migración del buscador. `G01` Reportes: dos documentos y sus decisiones.
+`G02` Decidir qué ve y qué hace cada rol del cliente. `G04` Revisar la configuración
+de la firma. `G06` Las cuatro sesiones. `G07` Los datos de los 2 pilotos.
+`J04` Aviso de privacidad y contrato de datos, **antes de que entre un piloto**.
+`G03` (facturación) y `G05` (comercial y finanzas): ⏸️ **pospuestas**.
+
+---
+
+# FASE 09 · Plataforma ISO 9001
+
+> **7 semanas** (23 ene – 12 mar 2027): cuatro de construcción y tres con el piloto. **Va después de
+> la 06 y antes de la 07.** La empresa deja de mirar su sistema y empieza a
+> **llevarlo ella**, de la cláusula 4 a la 10.
+
+Fuente: `summitSphere/documentos/modulo_clientes/` (fuera de este repositorio) (documento de producto del 8 dic 2026 y correo del
+director). Es **el mismo código y la misma base** que SummitApp, no una app nueva:
+de sus 14 historias, 5 ya existen para el personal de Summit, 4 están a medias y 5
+faltan.
+
+**La regla que gobierna la fase:** cada registro sabe de dónde viene. Una plantilla
+es un **formulario con campos**, no un archivo de Word; sólo política, alcance,
+procedimientos y manuales son texto libre.
+
+## F09·B0 — Mudanza de repositorio y despliegue
+
+Se planea aparte, con el dueño. ⚠️ **Va antes de que un piloto cargue su sistema
+real**, para no mudar datos vivos. Alcanza a GitHub, Vercel, variables, crons,
+dominio, respaldos y workflows.
+
+## F09·B1 — La base: norma 2026 y correspondencias
+
+- **ISO 9001:2026 como norma nueva** (decisión del dueño, 26 dic 2026). ⚠️ **No
+  reemplaza a la 2015**: hay requisitos, auditorías y hallazgos que pueden citarla.
+  Entra por el importador, con **redacción propia de Summit** (regla 12, `J01`).
+- **Tabla de correspondencia**: un registro ↔ varias cláusulas de varias normas. Hoy
+  sólo existe para documentos (`documento_clausulas`); se extiende a riesgos,
+  objetivos, indicadores, procesos y demás. Agregar una norma es cargar su catálogo.
+
+## F09·B2 — La cadena completa
+
+- **Contexto** (4.1, FODA o PESTEL) y **partes interesadas** (4.2).
+- **Riesgos** (6.1) ligados a la cuestión o parte que los origina, con acciones de
+  verdad en vez del campo de texto `plan`.
+- **Objetivos** (6.2) ligados a riesgos, y cada **indicador** a su objetivo.
+- Un indicador fuera de meta **propone** una acción correctiva que regresa al riesgo.
+- **Vista de la cadena**: parte interesada → riesgo → objetivo → indicador.
+- ⚠️ Los riesgos e indicadores ya capturados no tienen origen: se conservan y se
+  marcan «sin origen»; no se inventa uno.
+
+## F09·B3 — Plantillas y alta guiada
+
+- La empresa se da de alta, elige ISO 9001 y recibe las plantillas del núcleo, cada
+  una con ejemplo y guía corta de qué revisa el auditor.
+- Plantillas versionadas: la empresa copia y adapta la suya.
+- **Política** con aprobación y **acuse de lectura**, igual que cualquier documento.
+
+## F09·B4 — Operación
+
+- Puestos y **matriz de competencias** (7.2), plan de comunicación (7.4),
+  **proveedores** (8.4), salidas no conformes (8.7) y satisfacción del cliente (9.1.2).
+- Se encienden los roles **dueño de proceso** y **auditor interno**.
+
+## F09·B5 — Evaluación y revisión
+
+- **Acta de revisión por la dirección** (9.3) armada con los datos del periodo.
+- **Recordatorio de eficacia** a los 90 días. La fecha ya se guarda; falta el aviso,
+  que se cuelga del cron diario.
+- **Auditor externo invitado**: sólo lectura, con acceso que vence solo.
+- Exportación a PDF y a Excel.
+
+### Criterio de cierre — Fase 09
+
+> Una empresa piloto real carga su sistema **ISO 9001:2026** completo y pasa una
+> auditoría interna simulada **usando sólo lo que la plataforma genera**, sin Word ni
+> Excel por fuera.
+
+### Lo que NO entra en la Fase 09
+
+Cobro de suscripciones con CFDI, otras normas (14001, 45001 + NOM STPS, 27001,
+37301, 37001, 42001), dispositivos médicos y firmas **21 CFR Part 11**, sectoriales,
+Plan Consultor, inicio de sesión con Microsoft o Google, y Moodle. Se deciden cuando
+los pilotos validen el producto.
+
+### Tareas del dueño — Fase 09
+
+`J00` Mudanza de repositorio y despliegue. `J01` Catálogo ISO 9001:2026 redactado
+por Summit. `J02` Contenido de las plantillas. `J03` El sistema actual de cada
+piloto. `J05` Acordar la auditoría simulada. (`J04` se resuelve en la Fase 06.)
 
 ---
 
 # FASE 07 · Asistente
 
-> **5 semanas.** Aquí aterrizan los **Módulos B y C** del plan de automatización.
+> **Va después de la Fase 09.** · **3 semanas**, con Semana Santa en medio. Aquí aterrizan los **Módulos B y C** del plan de automatización.
 > Módulo **apagado de fábrica**. Detalle completo en
 > [`07_ASISTENTE_Y_AUTOMATIZACION.md`](07_ASISTENTE_Y_AUTOMATIZACION.md).
 
@@ -1615,7 +1759,7 @@ búsqueda sigue citando el párrafo viejo.
 
 # FASE 08 · Automatización externa
 
-> **5 semanas.** El **Módulo A** completo y el cierre del **Módulo C**.
+> **2 semanas.** ⚠️ Depende del permiso de Microsoft de cada cliente (`I01`). El **Módulo A** completo y el cierre del **Módulo C**.
 > Módulo **apagado de fábrica**. Es la fase que convierte la app en un sistema
 > desatendido.
 
@@ -1703,8 +1847,11 @@ Registrar esto evita que alguien lo "arregle" dentro de seis meses:
 | **Multi-idioma** | Toda la cartera es mexicana | Si entra un cliente internacional |
 | **App nativa (iOS/Android)** | La PWA instalable cubre el caso de campo | Sólo si se necesita hardware que el navegador no da |
 | **Firma electrónica avanzada (e.firma) en informes** | La firma con nombre + bitácora inmutable basta para auditoría interna | Si un organismo certificador la exige |
-| **Integración con la Academia (LMS)** | Es otro producto, con su propio ciclo | Fase 09, si el LMS existe |
-| **Facturación encendida de fábrica** | La firma factura hoy por otro medio y funciona | Cuando el dueño lo pida (F06·B3) |
+| **Integración con la Academia (LMS)** | Es otro producto, con su propio ciclo | Fase 10, si el LMS existe |
+| **Metas, embudo y finanzas de la firma** | Salieron de la Fase 06 el 26 dic 2026: el documento de producto no los pide y no hay insumos de Summit | Cuando el dueño lo pida. Las preguntas siguen en `docs/15` §4 |
+| **Facturación CFDI 4.0** | La firma factura hoy por otro medio. Con la plataforma cambia de sentido: serviría para **cobrar suscripciones** | Después de la Fase 09, con pilotos que quieran pagar. Hereda el módulo de JDM Built y sus trampas: cadena original desde el XSLT, `KeyInfo` con `RSAKeyValue` en cancelación, `customid` en el reintento, razón social sin régimen de capital |
+| **Portal público por enlace** | Lo sustituyen las cuentas de cliente (F06·B1) | No se retoma, salvo decisión nueva |
+| **Módulo médico y firmas 21 CFR Part 11** | Exige software validado; es lo más caro del documento de producto | Con ingresos del núcleo, o con un aliado |
 | **Gráficas de librería (Recharts y similares)** | Barras nativas y números absolutos cargan más rápido y no rompen el bundle | ⚠️ **Revisado y confirmado** (30 ago 2026): el informe de F03·B5 tiene su sección «Gráficos de resultados» y aun así no entran — se generan en una planta sin señal, donde un chunk bajo demanda no está |
 | **Modo desatendido general del Módulo C** | Un correo automático a un cliente es un riesgo comercial | Por organización, con acuerdo firmado |
 
@@ -1716,6 +1863,9 @@ Registrar esto evita que alguien lo "arregle" dentro de seis meses:
 |---|---|---|
 | **El offline se subestima** | Fatal: sin él la Fase 03 no sirve y la app no se usa en campo | La capa offline se construye en la Fase 00, no cuando duele. El criterio de cierre de F03 es en modo avión |
 | **Fuga entre organizaciones** | Fatal: pierde a un cliente y a la reputación de la firma | RLS cerrado desde la migración 1 + prueba explícita de aislamiento en cada criterio de cierre |
+| **Una cuenta de cliente antes de `F06·B1`** | Fatal: hoy podría editar su expediente o ver datos internos | Ninguna cuenta de cliente hasta que pase la prueba de aislamiento |
+| **La norma 2026 pisa a la 2015** | Alto: los hallazgos emitidos citarían otra cláusula | Se carga como norma nueva; la vieja no se toca |
+| **El MVP crece antes de validarse** | Alto: meses de trabajo sin saber si se vende | «Lo que NO entra» de la Fase 09, y cierre con un piloto real |
 | **El catálogo de cláusulas y NOMs no llega** | Bloquea las Fases 02, 03 y 05 | Es tarea del dueño `C01`/`F01`, con fecha. Se arranca con ISO 9001 y 45001 sembradas y se amplía |
 | **El asistente escribe algo falso** | Grave: un hallazgo inventado destruye la credibilidad | Confirmación humana obligatoria, cita siempre visible, traza de todo |
 | **Copiar texto de normas al repositorio** | Legal | CLAUDE.md regla 12, revisada en cada PR que toque `lib/normas/` |

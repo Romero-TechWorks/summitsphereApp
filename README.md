@@ -40,7 +40,7 @@ juzga la evidencia y redacta el procedimiento.
 | [`05_SISTEMA_DE_DISENO.md`](docs/05_SISTEMA_DE_DISENO.md) | Tokens, paleta validada en contraste, tipografía y reglas de UI |
 | [`06_MODULOS_FUNCIONALES.md`](docs/06_MODULOS_FUNCIONALES.md) | Cómo se usa cada módulo, en el lenguaje de la firma |
 | [`07_ASISTENTE_Y_AUTOMATIZACION.md`](docs/07_ASISTENTE_Y_AUTOMATIZACION.md) | Los Módulos A, B y C del plan de automatización, aterrizados |
-| [`08_SEGURIDAD_Y_RLS.md`](docs/08_SEGURIDAD_Y_RLS.md) | Roles, políticas, portal público, manejo de secretos |
+| [`08_SEGURIDAD_Y_RLS.md`](docs/08_SEGURIDAD_Y_RLS.md) | Roles, políticas, cuentas de cliente, manejo de secretos |
 | [`09_TAREAS_DEL_DUENO.md`](docs/09_TAREAS_DEL_DUENO.md) | Lo que sólo puede hacer el dueño, escrito sin jerga |
 | [`10_GLOSARIO.md`](docs/10_GLOSARIO.md) | Vocabulario ISO y normativo → nombre en la base de datos |
 

@@ -111,7 +111,7 @@ corrección; que exista un programa de recargas es la acción correctiva.
 | **Obligación** | Algo que vence: un estudio, un dictamen, una licencia, una recarga |
 | **Traza** | El registro de cada cosa que hizo el asistente y si se confirmó |
 | **Propuesta** | Lo que el asistente sugiere. **Todavía no existe en la base** hasta que alguien confirma |
-| **Portal** | La vista pública del cliente, por link, sin cuenta |
+| **Cuenta de cliente** | El acceso de una persona de la empresa, con correo y contraseña. Sustituye al «portal» por enlace |
 | **Salud del SGC** | El puntaje 0–1000 de la Fase 08 |
 | **`offlineWrite`** | Por donde pasa **toda** escritura. Si hay señal viaja, si no se encola |
 | **Outbox** | La cola de cambios esperando señal |

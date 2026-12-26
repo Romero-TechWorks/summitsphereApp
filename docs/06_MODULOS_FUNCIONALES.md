@@ -660,24 +660,27 @@ llega **no reprueba**: se le programa una sesión de reforzamiento.
 
 ---
 
-## Portal del cliente `[Fase 06]`
+## Cuentas de cliente `[Fase 06]`
 
-`/portal/[token]` — **público, sin cuenta, sin instalar nada.** Se manda por
-WhatsApp y se abre en el teléfono.
+Cada persona de la empresa entra **con su correo y contraseña** y ve sólo su empresa.
+⚠️ Sustituye al portal por enlace desde el 26 dic 2026.
 
-El cliente ve: el avance de su sistema por norma, sus hallazgos abiertos con
+Ve, según su rol: el avance de su sistema por norma, sus hallazgos abiertos con
 fecha compromiso, sus vencimientos próximos, su calendario de visitas, sus
 documentos aprobados y su **Salud del SGC** `[Fase 08]`.
 
-Y puede **subir evidencia** de una acción sin tener cuenta.
+Puede **subir evidencia** de una acción. El administrador de la empresa da de alta y
+de baja a su gente.
 
-⚠️ Todo lo que ve entra por **una sola función de lista blanca**. Nunca se
-consultan tablas desde el navegador del cliente. Ver
-[`08_SEGURIDAD_Y_RLS.md`](08_SEGURIDAD_Y_RLS.md).
+⚠️ **Lista blanca**: lo que no se decidió enseñar, no sale. Qué ve cada rol, en
+[`15_INSUMOS_FASE_06.md`](15_INSUMOS_FASE_06.md) §3; cómo se protege, en
+[`08_SEGURIDAD_Y_RLS.md`](08_SEGURIDAD_Y_RLS.md) §5.
 
 ---
 
 ## Admin `[Fase 06]`
+
+⏸️ *Metas, finanzas y facturación están pospuestas desde el 26 dic 2026.*
 
 - **Metas y comercial**: metas de venta, embudo de propuestas, tasa de cierre.
 - **Finanzas**: ingresos por proyecto, gastos, **rentabilidad por cliente y por

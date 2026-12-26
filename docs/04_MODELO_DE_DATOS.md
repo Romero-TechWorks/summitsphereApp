@@ -197,10 +197,9 @@ del certificado cubrir sólo dos.**
 | `principal` | boolean | Con quién se habla primero |
 | `activo` | boolean | |
 
-⚠️ **`acceso_portal` NO existe todavía**, y es deliberado: el portal del cliente
-llega en la Fase 06 y una casilla que no enciende nada es un interruptor muerto
-(CLAUDE.md regla 11). La columna se agrega en la migración de esa fase, junto a
-lo que la lee.
+⚠️ **`acceso_portal` no existe ni se va a crear** (26 dic 2026): el cliente entra con
+**cuenta de usuario**. Un contacto es a quién se le llama; tener acceso es otra cosa,
+y se da desde Usuarios.
 
 ## `normas` · `norma_clausulas`
 **Catálogos globales, sin `org_id`** — declarados en la lista `EXENTAS` de
@@ -452,7 +451,7 @@ está escrito ya en `CAMPOS_DOMINANTES` (`src/lib/offline/adjuntos.ts`) y en el
 | `ruta` | text | Ruta en Storage |
 | `nombre`, `tipo_mime`, `tamano` | | |
 | `titulo` | text | Lo que el usuario escribe |
-| `subido_desde` | text CHECK | `app` · `portal` · `correo` — el portal deja rastro distinto |
+| `subido_desde` | text CHECK | `app` · `portal` · `correo` — `portal` es lo que sube el cliente con su cuenta |
 
 ⚠️ **La cadena del campo dominante crece por delante, no por detrás**: la tarea de
 etapa es más específica que la acción, y la acción más que el hallazgo. Si un
@@ -1210,26 +1209,21 @@ agente capacitador externo que Summit contrata. Por asistente basta el **folio**
 propio—, más saber cuáles faltan. Las columnas exactas se deciden al
 especificar B3, con las cuatro preguntas abiertas de `docs/09` · `F03`.
 
-# FASE 06 · Portal y administración
+# FASE 06 · Cuentas de cliente y administración
 
-## `portal_tokens`
+## Cuentas de cliente
 
-| Columna | Tipo | Nota |
-|---|---|---|
-| `token` | text UNIQUE | Lo que va en la URL |
-| `org_id` | uuid FK | |
-| `contacto_id` | uuid FK | |
-| `creado_por_id` | uuid FK | |
-| `expira_en` | timestamptz | |
-| `revocado_en` | timestamptz | |
-| `ultimo_acceso_en` | timestamptz | |
+⚠️ **`portal_tokens` y `portal_organizacion()` no se crean** (26 dic 2026). El cliente
+entra con cuenta, sobre los usuarios y asignaciones que ya existen. Lo que hace falta
+guardar, y que se define en el encargo de `F06·B1`:
 
-### `portal_organizacion(p_token text)` — la única puerta
-`SECURITY DEFINER`, concedida a `anon`. Devuelve un `jsonb` armado a mano —
-**lista blanca, no filtro**. ⚠️ `anon` **no tiene ninguna otra política operativa**
-en toda la base. §8.5.
+- El **rol dentro de la empresa**: administrador, responsable del sistema o colaborador.
+- Si la empresa es **de consultoría** o **de plataforma**.
+- Las **autorizaciones de soporte**: quién la dio, a quién, desde cuándo y hasta cuándo.
 
-## Finanzas y facturación
+Los nombres de tablas y columnas se escriben aquí en el commit de su migración.
+
+## Finanzas y facturación  ⏸️ *pospuesta, 26 dic 2026*
 Se heredan de JDM Built con el dominio cambiado: `transacciones` (con
 `proyecto_id` en vez de `activo_id`), `metas`, `catalogo_servicios`, `facturas`,
 `fiscal_credenciales`.
@@ -1256,7 +1250,6 @@ Todas con **`security_invoker = true`** (§4.4):
 correr_avisos_programados()        -- Fase 04, cron diario
 buscar_global(p_consulta, p_limite) -- F06·B4, por prefijo, SECURITY INVOKER
 generar_lista_verificacion(...)    -- Fase 03, desde el alcance
-portal_organizacion(p_token)       -- Fase 06, SECURITY DEFINER
 recalcular_salud_sgc()             -- Fase 08, barrido nocturno
 ```
 
