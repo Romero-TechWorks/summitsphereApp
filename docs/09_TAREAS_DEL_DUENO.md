@@ -1310,6 +1310,12 @@ con cada empresa (LFPDPPP).
 
 Quién la hace, cuándo y con qué criterio se da por aprobada.
 
+### `J06` — Elegir el servicio de correo · **Bloquea: los avisos por correo de `F09·B5`** · 🆕 (26 dic 2026)
+
+La app manda notificaciones, pero no correos. Hace falta contratar un servicio de envío y
+dar de alta el dominio de Summit para que no caigan en spam. Al llegar a `B5` se te
+presentan opciones con su costo; tú eliges, y la llave la tecleas tú.
+
 ---
 
 # FASE 07 · Asistente

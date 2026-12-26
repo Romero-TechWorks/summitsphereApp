@@ -1604,7 +1604,16 @@ dominio, respaldos y workflows.
   Entra por el importador, con **redacción propia de Summit** (regla 12, `J01`).
 - **Tabla de correspondencia**: un registro ↔ varias cláusulas de varias normas. Hoy
   sólo existe para documentos (`documento_clausulas`); se extiende a riesgos,
-  objetivos, indicadores, procesos y demás. Agregar una norma es cargar su catálogo.
+  objetivos, indicadores, procesos y demás. Agregar una norma empieza por cargar su
+  catálogo; **sus funciones propias sí se programan** (ver «Después del MVP»).
+- **Qué contrató cada empresa** 🆕: normas y módulos activos, número de usuarios editores
+  y estado de la cuenta (prueba con fecha de término, activa o suspendida). Lo no
+  contratado no se pinta ni se consulta. ⚠️ **Suspender no borra**: la empresa puede leer y
+  exportar. Se activa a mano; el cobro automático no entra. Resuelve el hueco 39.
+- **Varias plantas** 🆕: procesos, riesgos, indicadores y documentos ganan planta
+  **opcional**; vacía significa «toda la empresa». Los sitios ya existen, y ya los usan
+  auditorías, hallazgos, obligaciones, vencimientos y capacitación. El permiso sigue
+  siendo por empresa mientras Summit no decida otra cosa (`POR-5`).
 
 ## F09·B2 — La cadena completa
 
@@ -1623,6 +1632,7 @@ dominio, respaldos y workflows.
   una con ejemplo y guía corta de qué revisa el auditor.
 - Plantillas versionadas: la empresa copia y adapta la suya.
 - **Política** con aprobación y **acuse de lectura**, igual que cualquier documento.
+- **Matriz de roles y responsabilidades** (5.3) 🆕, ligada a puestos y procesos.
 
 ## F09·B4 — Operación
 
@@ -1633,10 +1643,19 @@ dominio, respaldos y workflows.
 ## F09·B5 — Evaluación y revisión
 
 - **Acta de revisión por la dirección** (9.3) armada con los datos del periodo.
+- **Firma del acta** 🆕 (historia 12): la dirección la aprueba con **su propia cuenta** y
+  quedan su nombre, la fecha y la **versión aprobada**, que ya no se modifica; un cambio
+  posterior es una versión nueva. ⚠️ **No es una firma Part 11** ni se anuncia como tal.
 - **Recordatorio de eficacia** a los 90 días. La fecha ya se guarda; falta el aviso,
   que se cuelga del cron diario.
 - **Auditor externo invitado**: sólo lectura, con acceso que vence solo.
-- Exportación a PDF y a Excel.
+- **Exportación** 🆕: PDF de **cualquier registro** y Excel de **cualquier tabla**, con una
+  pieza común y no pantalla por pantalla. Sale sólo lo que esa persona puede ver.
+- **Avisos por correo** 🆕, además de la notificación: vencimientos, acciones y documentos
+  por leer. Respeta las preferencias que ya existen y se cuelga del cron diario. ⚠️ Necesita
+  un servicio de envío (`J06`) y nunca lleva datos del expediente: sólo el aviso y el enlace.
+- **Entrega del expediente** 🆕: una empresa de consultoría pasa a llevar su sistema sin
+  volver a capturarlo. Desde ahí, Summit entra sólo con soporte autorizado (`F06·B1`).
 
 ### Criterio de cierre — Fase 09
 
@@ -1646,16 +1665,39 @@ dominio, respaldos y workflows.
 
 ### Lo que NO entra en la Fase 09
 
-Cobro de suscripciones con CFDI, otras normas (14001, 45001 + NOM STPS, 27001,
-37301, 37001, 42001), dispositivos médicos y firmas **21 CFR Part 11**, sectoriales,
-Plan Consultor, inicio de sesión con Microsoft o Google, y Moodle. Se deciden cuando
-los pilotos validen el producto.
+Cobro automático de suscripciones con CFDI, los módulos de «Después del MVP», Plan
+Consultor, inicio de sesión con Microsoft o Google, Moodle, WhatsApp y API pública. Se
+deciden cuando los pilotos validen el producto.
+
+⚠️ **Por aclarar con Summit** (`ISO-6`): diseño y desarrollo (8.3) y liberación de producto
+(8.6). El documento de producto los pone en el núcleo, pero no en sus plantillas ni en sus
+historias. **Hoy no están en el alcance**; si un piloto los necesita, se suman y crece.
+
+### Después del MVP — los módulos que siguen
+
+Todos usan el mismo núcleo. **Sin fecha**: ningún módulo se construye sin clientes pagando
+la fase anterior, como pide la hoja de ruta de Summit. El orden es propuesta nuestra (`ISO-7`).
+
+| # | Módulo | Qué hay que construir |
+|---|---|---|
+| 1 | **Cumplimiento STPS**, la puerta de entrada; se contrata también solo | Cuestionario de alta, expediente para inspección, EPP, comisión mixta, permisos de trabajo, exámenes médicos por puesto y PASST. **Lo demás ya existe** (Fase 05 y cuestionarios NOM-035) |
+| 2 | **ISO 45001** | Identificación de peligros, incidentes y accidentes; el incumplimiento de una NOM entra como riesgo |
+| 3 | **ISO 14001** | Aspectos e impactos, residuos, emisiones y emergencias |
+| 4 | **ISO/IEC 27001** | Inventario de activos y Declaración de Aplicabilidad |
+| 5 | **ISO 37301 y 37001** | Debida diligencia, regalos, conflictos de interés y canal de denuncias (tabla propia, ver `docs/16`, tema 8) |
+| 6 | **ISO/IEC 42001** | Inventario de sistemas de IA y evaluación de impacto |
+| 7 | **Dispositivos médicos** | Expediente del dispositivo, ISO 14971, firmas Part 11 y validación |
+| 8 | **Sectoriales** | IATF 16949, ISO 22000, 50001, 14064 y 22301 |
+
+**Cursos y consultoría**, justo después del piloto: entregar a los participantes de un curso
+su empresa en prueba por 60 días, empezando **con un solo grupo**. Después, el Plan Consultor
+y la conexión con Moodle para que las DC-3 lleguen solas.
 
 ### Tareas del dueño — Fase 09
 
 `J00` Mudanza de repositorio y despliegue. `J01` Catálogo ISO 9001:2026 redactado
 por Summit. `J02` Contenido de las plantillas. `J03` El sistema actual de cada
-piloto. `J05` Acordar la auditoría simulada. (`J04` se resuelve en la Fase 06.)
+piloto. `J05` Acordar la auditoría simulada. `J06` Elegir el servicio de correo. (`J04` se resuelve en la Fase 06.)
 
 ---
 

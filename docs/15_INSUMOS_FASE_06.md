@@ -212,6 +212,8 @@ contador», **no se pide nada más** y el módulo se queda apagado.
 | **ISO-3** | 📄 | **El sistema actual de cada piloto**, tal cual esté | Dice qué tan grande es la carga (`J03`) |
 | **ISO-4** | ❓ | **¿Los pilotos están certificados?** ¿En qué versión y cuándo es su próxima auditoría? | Si están en la 2015, su paso a la 2026 es parte de la prueba |
 | **ISO-5** | ❓ | **¿Quién hace la auditoría simulada y con qué criterio se aprueba?** | Es el cierre del MVP (`J05`) |
+| **ISO-6** | ❓ | **¿Los pilotos necesitan diseño y desarrollo (8.3) y liberación de producto (8.6)?** | El documento de producto los pone en el núcleo, pero no en las plantillas ni en las historias. Si los necesitan, crece el alcance |
+| **ISO-7** | ❓ | **¿Les parece bien el orden de los módulos?** Proponemos STPS primero | Su hoja de ruta no ubica 37301, 37001 ni 42001 |
 
 ---
 
@@ -248,7 +250,7 @@ app**, no sólo con notas.
 
 - **Repasar** qué entra y qué no en la Fase 09 (`docs/02`).
 - **Pedir:** `POR-8`, `ISO-1`, `ISO-2`, `ISO-3`, con nombre y fecha de entrega.
-- **Decidir:** `ISO-4`, `ISO-5`.
+- **Decidir:** `ISO-4`, `ISO-5`, `ISO-6`, `ISO-7`.
 
 ---
 
