@@ -95,7 +95,8 @@ plantillas.
 ⚠️ **La lee todo el personal activo de la firma** (no el `cliente`, desde `F06·B1`)**: ninguna contraseña va aquí.**
 
 ## `audit_logs`
-Inmutable. Sin UPDATE ni DELETE en RLS, y no se puede vaciar con `TRUNCATE` [F06·B1].
+Inmutable. Sin UPDATE ni DELETE en RLS, y no se puede vaciar con `TRUNCATE` ni
+ponerle un trigger desde la app [F06·B1].
 
 | Columna | Tipo |
 |---|---|

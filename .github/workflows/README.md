@@ -7,7 +7,8 @@ todos existen para que un error no se quede callado.
 |---|---|---|---|
 | `ci.yml` | Busca credenciales en el código, compila y revisa migraciones | Cada PR y cada push a `main` | **Nada** ✅ |
 | `supabase-drift.yml` | Detecta cambios hechos a mano en la base | PR/push que toque `supabase/` | Supabase ✅ |
-| `rls-check.yml` | Comprueba que el aislamiento entre clientes sigue en pie | PR/push a `supabase/` + lunes | Supabase ✅ |
+| `rls-check.yml` · `aislamiento` | Revisa la forma de la base real: RLS, políticas y permisos. Sólo lee | PR/push a `supabase/`, a `src/app/api/` o a la batería + lunes | Supabase ✅ |
+| `rls-check.yml` · `bateria` | Ataca una copia desechable como cada rol: ninguna empresa lee ni escribe en otra | Igual | **Nada** ✅ |
 | `backup.yml` | Respalda la base cifrada a R2 | Diario 02:00 CDMX | **Cloudflare R2** ⏳ |
 | `restore-test.yml` | Restaura el último respaldo en una base de prueba | Manual, día 1 de cada mes | R2 + proyecto desechable ⏳ |
 
@@ -19,9 +20,16 @@ todos existen para que un error no se quede callado.
 `package.json` se salta la compilación solo y sigue revisando lo demás; el día
 que la Fase 00 cree el andamio, se enciende sin que haya que tocarlo.
 
-`supabase-drift.yml` y `rls-check.yml` funcionan en cuanto cargues cuatro
-secretos (abajo). Valen la pena desde ya: `rls-check` es la regla 1 de
+`supabase-drift.yml` y el trabajo `aislamiento` de `rls-check.yml` funcionan en cuanto
+cargues cuatro secretos (abajo). `rls-check` es la regla 1 de
 [`CLAUDE.md`](../../CLAUDE.md) convertida en algo que se revisa solo.
+
+El trabajo `bateria` no pide ningún secreto ni toca la base real: levanta la suya, prueba
+las migraciones del repositorio y la apaga. ⚠️ No le agregues secretos.
+
+⚠️ **`aislamiento` va a salir en rojo, en el punto 7, hasta aplicar en la base real**
+`20261227140000_bitacora_completa.sql` y `20261227150000_sin_permiso_trigger.sql`. Es lo
+esperado, y el mensaje lo dice.
 
 ⚠️ **`backup.yml` va a fallar todas las noches hasta que exista el bucket de R2.**
 Es a propósito: un respaldo que no está configurado tiene que verse, no
@@ -101,3 +109,7 @@ después.
 | El respaldo pesa 400 bytes | El script lo detecta y falla a propósito. Credenciales caducadas |
 | `db diff` marca deriva y nadie tocó nada | Alguien sí tocó algo desde el SQL Editor. Genera la migración con `supabase db diff -f <nombre>` |
 | `rls-check` falla en una tabla nueva | Falta su política. No es un pendiente: es una fuga |
+| `aislamiento` falla en «TRUNCATE o TRIGGER» | Faltan por aplicar las migraciones que dice el mensaje, o alguien repitió un `grant all on all tables` |
+| `bateria` dice «está declarada en este script» o «quién la llama» | Hay una tabla o función nueva: siémbrala y decláralo en `scripts/verificar_aislamiento.mjs` |
+| `bateria` falla en cualquier otra línea | Una fuga, o algo permitido que dejó de funcionar. La línea dice qué cuenta, qué intentó, qué se esperaba y qué pasó |
+| `bateria` dice «no levanta …» o «preparar la pila» | Un servicio no arrancó. No probó nada: no es un verde |

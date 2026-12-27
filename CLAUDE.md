@@ -172,7 +172,7 @@ Decisiones intencionales. Cambiarlas rompe algo más.
 
 8. **Bitácora inmutable:** `audit_logs` no tiene UPDATE ni DELETE en RLS. Los
    registros nunca se borran, ni con `TRUNCATE`: ningún rol de la app lo tiene en
-   ninguna tabla de `public`. Una tabla nueva de dominio lleva su trigger de
+   ninguna tabla de `public`, ni tampoco `TRIGGER`, con el que se callaría. Una tabla nueva de dominio lleva su trigger de
    `registrar_bitacora()`; las que no lo llevan, y por qué, en `docs/04`. En una firma de auditoría esto no es higiene: es el
    producto. Si la app que audita no puede demostrar quién cambió qué, no sirve.
 

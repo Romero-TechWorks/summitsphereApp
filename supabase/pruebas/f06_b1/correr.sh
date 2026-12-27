@@ -3,6 +3,7 @@
 #   20261227120000_permisos_del_cliente.sql     [T33]
 #   20261227130000_empresas_de_plataforma.sql   [T34]
 #   20261227140000_bitacora_completa.sql        [T35]
+#   20261227150000_sin_permiso_trigger.sql      [T36]
 #
 #   bash supabase/pruebas/f06_b1/correr.sh        (desde summitApp/)
 #
@@ -10,7 +11,11 @@
 # anteriores, siembra tres empresas y 23 personas, toma una «foto» de lo que el
 # personal ve y edita, aplica la nueva, compara la foto y corre las comprobaciones.
 # Con la segunda repite lo mismo, con dos empresas y nueve personas más; con la
-# tercera, sobre filas viejas cruzadas entre empresas.
+# tercera, sobre filas viejas cruzadas entre empresas; con la cuarta, otra vez la foto.
+#
+# ⚠️ Prueba ESA cadena y se detiene en T36: una migración posterior no entra aquí. Lo que
+# toda migración tiene que conservar lo cuida aislamiento.sh, que las aplica todas.
+#
 # Nunca toca la base real, no abre ningún puerto y no deja archivos. Sale con
 # error si algo falla.
 #
@@ -40,7 +45,7 @@ USUARIO=supabase_admin psql_c < "$AQUI/../b1_cuestionarios/00_storage_minimo.sql
 USUARIO=supabase_admin psql_c < "$AQUI/05_auth_minimo.sql"
 n=0
 for m in "$MIGS"/*.sql; do
-  # Sólo las anteriores: las de T34 y T35 van abajo.
+  # Sólo las anteriores: las de T34 a T36 van abajo.
   [[ "$(basename "$m")" < "$NUEVA" ]] || continue
   psql_c -1 < "$m" >/dev/null || { echo "FALLA $m"; exit 1; }
   n=$((n + 1))
@@ -221,6 +226,42 @@ if [ "$CRUZADAS" = 18 ]; then
 else
   SALIDA+=$'\n'"FALLA después de las carreras hay $CRUZADAS enlaces cruzados, y se sembraron 18"
 fi
+
+# ═══ T36 ═══
+TRIGGERS="20261227150000_sin_permiso_trigger.sql"
+echo "== otra foto"
+psql_c -c "update prueba.corte set audit_id = (select max(id) from public.audit_logs)"
+ANTES="$(psql_c < "$AQUI/foto.sql")"
+ANTES_CLI="$(psql_c -At -c "$CLIENTES")"
+# La prueba tiene que ser capaz de ver el hueco que esta tarea cierra.
+HUECO="$(psql_c -At -c "select string_agg(r || ':' || has_table_privilege(r, 'audit_logs', 'TRIGGER'), ',') from unnest(array['anon','authenticated','service_role']) r")"
+
+echo "== $TRIGGERS"
+psql_c -1 < "$MIGS/$TRIGGERS"
+DESPUES="$(psql_c < "$AQUI/foto.sql")"
+DESPUES_CLI="$(psql_c -At -c "$CLIENTES")"
+
+SALIDA+=$'\n\n── T36 · 0 · Antes contra después'
+if [ "$HUECO" = "anon:true,authenticated:true,service_role:true" ]; then
+  SALIDA+=$'\n'"OK    antes de la migración, los tres roles SÍ podían ponerle un trigger a la bitácora"
+else
+  SALIDA+=$'\n'"FALLA la prueba no reproduce el hueco: $HUECO"
+fi
+LINEAS=$(wc -l <<<"$ANTES")
+if [ "$LINEAS" -gt 2000 ] && [ "$ANTES" = "$DESPUES" ]; then
+  SALIDA+=$'\n'"OK    el personal activo ve y edita lo mismo ($LINEAS resultados idénticos)"
+else
+  SALIDA+=$'\n'"FALLA el personal activo NO ve o edita lo mismo ($LINEAS resultados)"
+  SALIDA+=$'\n'"$(diff <(echo "$ANTES") <(echo "$DESPUES") | head -20 || true)"
+fi
+LINEAS=$(wc -l <<<"$ANTES_CLI")
+if [ "$LINEAS" -ge 400 ] && [ "$ANTES_CLI" = "$DESPUES_CLI" ]; then
+  SALIDA+=$'\n'"OK    los clientes reciben lo mismo de sus diez consultas ($LINEAS resultados idénticos)"
+else
+  SALIDA+=$'\n'"FALLA los clientes NO reciben lo mismo ($LINEAS resultados)"
+  SALIDA+=$'\n'"$(diff <(echo "$ANTES_CLI") <(echo "$DESPUES_CLI") | head -20 || true)"
+fi
+SALIDA+=$'\n'"$(psql_c < "$AQUI/70_comprobaciones_trigger.sql")"
 
 sed '/^$/d' <<<"$SALIDA"
 OK=$(grep -c '^OK' <<<"$SALIDA" || true)

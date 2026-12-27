@@ -177,7 +177,8 @@ Documentación de conjunto en
 |---|---|---|---|
 | `ci.yml` | Busca credenciales en el código, compila, revisa migraciones | Cada PR y push a `main` | ✅ **Sin configurar nada** |
 | `supabase-drift.yml` | Detecta cambios hechos a mano en la base | PR/push a `supabase/` | ✅ Con los secretos de §5 |
-| `rls-check.yml` | Comprueba que el aislamiento entre clientes sigue en pie | PR/push a `supabase/` + lunes | ✅ Con `SUPABASE_DB_URL` |
+| `rls-check.yml` · `aislamiento` | Revisa la forma de la base real: RLS, políticas y permisos. Sólo lee | PR/push a `supabase/`, `src/app/api/` o `scripts/verificar_aislamiento.mjs` + lunes | ✅ Con `SUPABASE_DB_URL` |
+| `rls-check.yml` · `bateria` | Ataca una copia desechable como cada rol: ninguna empresa lee ni escribe en otra | Igual | ✅ **Sin configurar nada** |
 | `backup.yml` | Volcado cifrado a R2, con rotación | Diario 02:00 CDMX | ⏳ Falta Cloudflare R2 |
 | `restore-test.yml` | Restaura el último respaldo en una base desechable | Manual | ⏳ Falta R2 + proyecto de prueba |
 

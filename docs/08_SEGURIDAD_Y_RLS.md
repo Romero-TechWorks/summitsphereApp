@@ -309,6 +309,8 @@ la tabla. Está comprobado (prueba 42 de `D00`).
 
 - `anon`, `authenticated` y `service_role` **no lo tienen en ninguna tabla de `public`**, ni en las que se creen
   después con `postgres`. ⚠️ Un `grant all on all tables` se lo devolvería: no lo repitas.
+- Tampoco tienen `TRIGGER`: con él se le cuelga a `audit_logs` una función que devuelve nulo y la bitácora se
+  calla, o una que después corre como el dueño. Los triggers que ya existen no lo necesitan para disparar.
 - En `audit_logs`, `hallazgos_historial`, `bitacora_proyecto` y `soportes_autorizados`, `impedir_vaciado()` lo
   rechaza además a cualquiera, también al dueño y por `CASCADE`.
 - En `audit_logs` sólo insertan las funciones de la base y `service_role`. Ninguno de los tres roles tiene `UPDATE`
@@ -608,7 +610,8 @@ aunque su token siga vivo. No se le abre una política: se escribe una columna o
 - «Desde la app» incluye a `service_role`, Auth y Storage: `es_conexion_directa()` los distingue de la
   consola SQL, que es la única vía para regresar una empresa a consultoría.
 
-La prueba: `bash supabase/pruebas/f06_b1/correr.sh`.
+Las pruebas, en Docker y sin tocar la base real: `bash supabase/pruebas/f06_b1/correr.sh` (SQL) y
+`bash supabase/pruebas/f06_b1/aislamiento.sh` (por la API, con sesiones y archivos de verdad).
 
 Las reglas:
 
@@ -625,8 +628,18 @@ Las reglas:
    en su teléfono.
 6. **La evidencia que sube el cliente** limita tipo y tamaño, y queda marcada con
    `subido_desde = 'portal'` y con quién la subió.
-7. **La prueba de aislamiento corre sola** en `rls-check.yml`: dos empresas, todos los
-   roles, tablas, Storage y RPC. Si una lee o escribe en la otra, no se publica.
+7. **La prueba de aislamiento corre sola** en `rls-check.yml` (trabajo `bateria`): todos los roles contra
+   todas las tablas, vistas, funciones y archivos de otra empresa, más el soporte, la bitácora, el ascenso y las
+   carreras. Si una lee o escribe en la otra, sale en rojo. ⚠️ El rojo avisa: no detiene
+   solo el despliegue de Vercel. Y prueba las migraciones del repositorio, no la base real: de ésa, el otro
+   trabajo revisa la forma.
+   - **Una tabla o función nueva la hace fallar hasta sembrarla y declararla** en
+     `scripts/verificar_aislamiento.mjs`: a mano, para que un candado roto no cambie también lo esperado.
+   - **Las migraciones futuras las cuida `aislamiento.sh`**, que las aplica todas. `correr.sh` prueba la cadena de
+     T33 a T36 y se queda ahí.
+   - **Un rechazo cuenta sólo si lo dio el candado que se prueba**: la batería mira el mensaje, no sólo el código.
+   - **No cubre**, y se prueba a mano: la app compilada (`/api/users/[id]/contrasena`, la suplantación), el cambio
+     de correo con ligas, S3 y Realtime.
 
 ---
 
@@ -727,6 +740,7 @@ Se recorre entera. Toma dos minutos.
 - [ ] ¿El linter de seguridad de Supabase está limpio? (Advisors → Security)
 - [ ] **La prueba de aislamiento**: entrar con un consultor que no tenga asignada
       la organización X y confirmar que **no la ve por ninguna pantalla, ni por el
-      buscador global, ni por el asistente**.
+      buscador global, ni por el asistente**. `rls-check.yml` ya lo prueba por la API;
+      aquí se comprueban las pantallas.
 
 ⚠️ La última no se salta nunca. Es la que atrapa el error que importa.
