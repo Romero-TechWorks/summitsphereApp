@@ -63,10 +63,17 @@ SET search_path = public
 AS $$
   SELECT o.id
     FROM organizaciones o
-   WHERE o.es_demo = soy_dev()
-     AND ( es_socio()
-        OR EXISTS (SELECT 1 FROM usuarios_organizaciones uo
-                    WHERE uo.usuario_id = auth.uid() AND uo.org_id = o.id) )
+   WHERE soy_interno()               -- F06·B1: cuenta activa y que no sea `cliente`
+     AND o.es_demo = soy_dev()
+     AND CASE o.tipo_servicio
+           WHEN 'consultoria' THEN
+             es_socio()
+             OR EXISTS (SELECT 1 FROM usuarios_organizaciones uo
+                         WHERE uo.usuario_id = auth.uid() AND uo.org_id = o.id)
+           WHEN 'plataforma' THEN      -- F06·B1: sólo la persona con soporte vigente
+             tengo_soporte(o.id)       -- con `aal2` y su segundo factor de siempre. §5
+           ELSE false
+         END
 $$;
 
 CREATE OR REPLACE FUNCTION es_socio()
@@ -102,8 +109,10 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT EXISTS (SELECT 1 FROM organizaciones o
-                  WHERE o.id = p_org AND o.es_demo = soy_dev())
+  SELECT soy_interno()
+     AND EXISTS (SELECT 1 FROM organizaciones o
+                  WHERE o.id = p_org AND o.es_demo = soy_dev()
+                    AND o.tipo_servicio = 'consultoria')   -- F06·B1: el soporte es de sólo lectura
      AND ( es_socio() OR EXISTS (
        SELECT 1 FROM usuarios_organizaciones
         WHERE usuario_id = auth.uid() AND org_id = p_org AND papel <> 'lectura'
@@ -115,6 +124,10 @@ $$;
 clave primaria**, no con `p_org IN (SELECT mis_organizaciones())`: esta función se
 evalúa una vez por fila en los `WITH CHECK`, y ahí una búsqueda por PK cuesta lo
 que un `EXISTS` y un recorrido de la cartera entera no.
+
+⚠️ **Una política que ESCRIBE usa `puedo_editar_org()`, nunca `mis_organizaciones()`** [F06·B1], ni
+siquiera sumándole `es_socio()`: a un socio con soporte le devuelve la empresa de plataforma, y
+podría borrar en ella. `correr.sh` falla si aparece una.
 
 ⚠️ **`lectura` es un papel de verdad, no una etiqueta.** Quien lo tenga ve el
 expediente completo y no puede modificar nada — ni un contacto, ni el nombre del
@@ -252,8 +265,8 @@ tocar un sitio:
 
 | Función | Qué exige | Ampliada en |
 |---|---|---|
-| `puedo_borrar_org()` | socio **y** sin `documentos`, `auditorias` ni `hallazgos` | F03 — completa |
-| `puedo_borrar_proyecto()` | socio **y** sin `documentos` ni `auditorias` | F03 — completa |
+| `puedo_borrar_org()` | socio, empresa de consultoría **y** sin `documentos`, `auditorias` ni `hallazgos` | F03 — completa |
+| `puedo_borrar_proyecto()` | socio, empresa de consultoría **y** sin `documentos` ni `auditorias` | F03 — completa |
 | `puedo_borrar_documento()` | editor **y** sin ninguna versión `aprobado` u `obsoleto` | — |
 
 Y las tablas con DELETE abierto al editor porque **no son evidencia**:
@@ -291,6 +304,20 @@ candados, al final de la migración de la fase:
 ⚠️ Revocar el INSERT del historial **no rompe nada**: lo escribe
 `registrar_historial_hallazgo()`, que es `SECURITY DEFINER` y corre como dueño de
 la tabla. Está comprobado (prueba 42 de `D00`).
+
+⚠️ **`TRUNCATE` no dispara los triggers por fila** [F06·B1]: vaciar una tabla no dejaría rastro. Por eso:
+
+- `anon`, `authenticated` y `service_role` **no lo tienen en ninguna tabla de `public`**, ni en las que se creen
+  después con `postgres`. ⚠️ Un `grant all on all tables` se lo devolvería: no lo repitas.
+- En `audit_logs`, `hallazgos_historial`, `bitacora_proyecto` y `soportes_autorizados`, `impedir_vaciado()` lo
+  rechaza además a cualquiera, también al dueño y por `CASCADE`.
+- En `audit_logs` sólo insertan las funciones de la base y `service_role`. Ninguno de los tres roles tiene `UPDATE`
+  sobre su secuencia: con `setval()` se frenaría toda escritura.
+
+⚠️ **Una fila que cambia de empresa deja un renglón en cada una, sólo con lo suyo** [F06·B1]. Con uno solo, la
+empresa nueva leería los datos de la anterior. No lo juntes: `registrar_bitacora()`, `docs/04`. Lo mismo en
+`registrar_historial_hallazgo()` y `registrar_cambio_etapa()`: escriben sólo en la nueva y sin el valor anterior. Un
+trigger nuevo que copie valores de `old` a otra tabla sigue esta regla.
 
 Lo que sí se puede hacer con un hallazgo: **anularlo con motivo** —el CHECK exige
 que `motivo_anulacion` no venga vacío— o **reclasificarlo**, y las dos cosas dejan
@@ -342,6 +369,18 @@ Y cuatro guardas del mismo tipo, que comprueban que una fila referenciada sea
 `validar_referencia_de_la_org()` —el sitio, el proceso o el contacto que toca una
 fila de auditoría— y `validar_contexto_de_la_auditoria()` —su proyecto y su
 programa—.
+
+⚠️ **Toda clave foránea entre dos tablas con `org_id` apunta a la misma empresa** [F06·B1], también para
+`service_role`. `20261227140000_bitacora_completa.sql` pone dos candados a partir del catálogo:
+
+- `zz_misma_empresa` → `validar_misma_empresa()`: al crear, o al cambiar el enlace o la empresa. El nombre lo deja
+  **al final**, después de los que ponen la `org_id`. El error no distingue «es de otra» de «no existe».
+- `zz_mudanza_candado` y `zz_mudanza` → `vigilar_mudanza()`: lo apuntado no cambia de empresa mientras algo de la
+  suya lo apunte. Bloquean la fila, y por eso apuntar y mudar a la vez tampoco la cruza.
+
+**Una tabla o una columna nueva no los recibe sola:** su migración los crea, y `correr.sh` falla si faltan. Una
+fila vieja cruzada se sigue pudiendo editar; las encuentra `supabase/pruebas/f06_b1/revisar_accion_origen.sql`.
+Los cuestionarios ya llevan la empresa en su clave hacia la aplicación.
 
 ⚠️ **`push_suscripciones` es la ÚNICA tabla de dominio sin `org_id`** [F04·B3], y
 no contradice la regla 1: no cuelga de ninguna organización, cuelga de la
@@ -447,10 +486,14 @@ organización:
 CREATE POLICY "documentos_leer" ON storage.objects FOR SELECT TO authenticated
 USING (
   bucket_id = 'documentos'
-  AND (public.org_de_la_ruta(name) IN (SELECT public.mis_organizaciones())
-       OR public.es_socio())
+  AND public.org_de_la_ruta(name) IN (SELECT public.organizaciones_de_storage())
 );
 ```
+
+⚠️ **Los archivos se leen con `organizaciones_de_storage()`, no con `mis_organizaciones()`** [F06·B1].
+En consultoría son lo mismo. Con soporte en una empresa de plataforma sólo pasa la descarga con sesión
+(`storage.operation` = `storage.object.get_authenticated`); firmar una liga, listar, copiar o cualquier
+operación vacía o desconocida, no. En la app: `.download()`, nunca `.createSignedUrl()`.
 
 ⚠️ **`public.org_de_la_ruta(text)`, no `storage.foldername(name)[1]::uuid`**, y
 por dos motivos: (1) un primer segmento que no sea un UUID daría un 22P02
@@ -492,11 +535,80 @@ evidencia de auditoría de plantas industriales.
 ## §5 · Las cuentas de cliente  [F06]
 
 ⚠️ **Cambió el 26 dic 2026.** El portal público por enlace `/portal/[token]` no se
-construye: cada persona de la empresa entra con su cuenta. **Está por construir en
-`F06·B1`**; hasta entonces no se da ninguna cuenta con rol `cliente`.
+construye: cada persona de la empresa entra con su cuenta. ⚠️ **No se da ninguna cuenta
+con rol `cliente` hasta cerrar `F06·B1` completo.**
 
-**El hueco de hoy:** `puedo_editar_org()` mira el `papel` de la asignación, no el rol.
-Un `cliente` asignado con un papel distinto de `lectura` podría editar su expediente.
+**El cliente no lee tablas: lee funciones** [F06·B1, 27 dic 2026]. `mis_organizaciones()`,
+`puedo_editar_org()` y `cuest_soy_lector_gr1()` exigen `soy_interno()` —cuenta activa y rol
+distinto de `cliente`—, igual que `config_firma`, `cuest_definiciones` y los catálogos sin
+`org_id`. Por eso **una tabla nueva nace cerrada para él**, y una cuenta de baja no ve nada
+aunque su token siga vivo. No se le abre una política: se escribe una columna o una función.
+
+| Función | Administrador | Responsable | Colaborador |
+|---|---|---|---|
+| `cliente_mi_acceso` | ✅ también con `aal1` | ✅ | ✅ |
+| `cliente_documentos` | ✅ | ✅ | ✅ |
+| `cliente_acciones` | ✅ | ✅ | Sólo las suyas |
+| `cliente_avance` · `_hallazgos` · `_vencimientos` · `_semaforo_nom` · `_visitas` · `_informes` · `_dc3_pendientes` | ✅ | ✅ | — |
+
+- Todas salen de `acceso_de_cliente()`, que exige cuenta activa, `rol_cliente` encendido y la
+  partición. Es interna, como `hallazgos_para_cliente()`: nadie las ejecuta desde la API.
+- Al **administrador** la base le exige `aal2` en todas menos en `cliente_mi_acceso()`.
+- Un hallazgo de auditoría se enseña **cuando su informe está emitido**; anulado, nunca. Una
+  acción que salga de uno que no se enseña, tampoco: `cliente_acciones()` sube la cadena
+  completa acción → cambio del SGC → acción de origen, sin límite de niveles.
+- Una función nueva lleva `revoke … from public, anon, authenticated, service_role` y `grant`
+  sólo a `authenticated`: Supabase concede EXECUTE a todos por defecto.
+- **Candados de la asignación:** `rol_cliente` sólo en cuentas `cliente` y en una empresa; su
+  `papel` se sella en `lectura`; para hacerla personal de la firma hay que quitarle antes la
+  asignación. `quiere_aviso()` es `false` para un cliente.
+
+### Empresas de plataforma y soporte autorizado  [F06·B1]
+
+`organizaciones.tipo_servicio`. En `consultoria` todo funciona como siempre. En `plataforma`:
+
+| Quién | Qué ve |
+|---|---|
+| Socio, sin soporte | La **ficha** (su fila de `organizaciones`) y el estado de las solicitudes de su partición |
+| Consultor, auditor, `lectura`, administración | Nada, **aunque sigan asignados** |
+| La persona con soporte vigente | El expediente completo, **sin escribir ni borrar** |
+| Su propia gente | Lo mismo que en consultoría: las funciones `cliente_*` |
+
+- **Pide** un socio, para una persona activa y con motivo. **Responde y revoca** sólo el
+  `administrador` de esa empresa, con `aal2`. Dura **7 días** y no se alarga: se pide otro.
+- Termina al vencer, al revocar o con la baja de la persona, **en la siguiente consulta**. Si la
+  cuenta se reactiva, no revive.
+- **El administrador comprueba el CORREO, no sólo el nombre.** El nombre y `usuarios.correo` los edita cada
+  quien; el correo de acceso (`auth.users`), no. La solicitud guarda nombre y correo de acceso de la persona y
+  de quien pide, nadie los cambia después, y `cliente_soportes()` enseña eso. Si el correo de acceso de la
+  persona cambió antes de responder, no se autoriza: se rechaza y se pide de nuevo. La pantalla (B2) enseña
+  siempre el correo junto al nombre.
+- **Segundo factor.** El soporte sólo abre con sesión `aal2`, y pedirlo y autorizarlo exigen que la persona
+  ya lo tenga **verificado**. Cambiarle la contraseña no abre nada. Si lo quita o lo cambia después de la
+  autorización, el soporte deja de abrir y se pide otro.
+- **Sin administrador no hay soporte.** Si la empresa se queda sin ningún administrador activo, lo vigente y
+  lo pendiente quedan `revocado`, y no se puede pedir otro hasta que haya uno. Reactivarlo no los revive.
+- **Archivos:** con soporte sólo se descargan; no se firman ligas (§4). ⚠️ Una liga firmada **antes** de
+  convertir la empresa sigue abriendo hasta que venza: equivale a un archivo ya descargado, y se acepta.
+- **Antes de convertir una empresa, cierra sus cuestionarios NOM-035 abiertos:** después, nadie de Summit
+  puede cerrarlos.
+- **Los cuestionarios NOM-035 quedan fuera del soporte.** Se leen con `cuest_organizaciones()`, no con
+  `mis_organizaciones()`; tampoco salen sus renglones de la bitácora.
+- **Avisos:** los crones no crean ninguno para una empresa de plataforma. Los anteriores se leen sólo
+  con soporte.
+- **Summit no toca sus asignaciones**, ni con `service_role`. La única escritura es
+  `asignar_primer_administrador()`, si la empresa **nunca** tuvo uno; se busca también en `audit_logs`.
+- **`/api/users/[id]/contrasena` rechaza a su gente.** La excepción es el administrador con segundo
+  factor **verificado**: sin él, quien reciba la contraseña registraría el suyo y se autorizaría.
+- ⚠️ **Lo que la base no puede impedir:** Summit crea la primera cuenta y conoce su contraseña temporal.
+  Hasta que el administrador entre y active su segundo factor, la separación depende de Summit. Igual con
+  su propio personal: un socio puede tomar la cuenta de alguien que **aún no tiene** segundo factor (o crear
+  una), registrar el suyo y pedir soporte con ella. Queda en la bitácora; el administrador ve el nombre y el correo
+  de esa cuenta, no quién la usa.
+- «Desde la app» incluye a `service_role`, Auth y Storage: `es_conexion_directa()` los distingue de la
+  consola SQL, que es la única vía para regresar una empresa a consultoría.
+
+La prueba: `bash supabase/pruebas/f06_b1/correr.sh`.
 
 Las reglas:
 
@@ -531,7 +643,7 @@ Las reglas:
 | Contraseña de la base | Gestor de contraseñas del dueño | En ningún archivo |
 | CSD (`.cer`, `.key`) | Bucket `fiscal`, sin SELECT | En el repositorio |
 
-⚠️ **`config_firma` la lee cualquiera con sesión: ninguna contraseña va ahí.** Las
+⚠️ **`config_firma` la lee todo el personal activo: ninguna contraseña va ahí.** Las
 credenciales del PAC viven en `fiscal_credenciales`, con **RLS activada y cero
 políticas a propósito**, y sólo las toca `/api/fiscal/credenciales` con
 `service_role`.

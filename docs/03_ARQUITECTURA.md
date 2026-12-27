@@ -163,6 +163,8 @@ Tres reglas, sin excepciones:
    no suelta en cada política.** Una tabla nueva escribe
    `USING (org_id IN (SELECT mis_organizaciones()))` y nada más: añadirle
    `OR es_socio()` abre una puerta lateral que se salta la partición de pruebas.
+   Desde `F06·B1` la función exige además `soy_interno()`: a un `cliente` o a una
+   cuenta de baja no le devuelve nada.
 
 ⚠️ Una tabla nueva sin `org_id` y sin política **es una fuga, no un pendiente**.
 Detalle y plantillas de política en [`08_SEGURIDAD_Y_RLS.md`](08_SEGURIDAD_Y_RLS.md);
@@ -289,7 +291,8 @@ igual con señal y sin ella.
 
 El middleware de Next.js 16 se llama `proxy.ts` y exporta `proxy`. Hace tres
 cosas: refresca la sesión de Supabase, redirige a `/login` sin sesión, y exige
-`aal2` a los roles `socio` y `administracion`.
+`aal2` a los roles `socio` y `administracion`, y al `cliente` que administra su
+empresa (lo pregunta a `cliente_mi_acceso()`; el personal no paga esa consulta).
 
 Su `matcher` **excluye**:
 
@@ -298,7 +301,6 @@ Su `matcher` **excluye**:
 | `sw.js`, `workbox-*`, `worker-*`, `swe-worker-*`, `manifest.json` | Si el guard los redirige, el navegador recibe HTML donde espera JS y **el service worker no se registra en la pantalla de login** |
 | `monitoring` | Túnel de Sentry, va sin sesión a propósito |
 | `api/cron` | Lo dispara Vercel, llega sin sesión; se autentica con `CRON_SECRET` |
-| `portal` | ⚠️ **Sobra desde el 26 dic 2026**: era del portal por enlace, que ya no se hace. Se quita en `F06·B1` |
 | `_next/static`, `_next/image`, imágenes | Estáticos |
 
 ⚠️ **Toda ruta pública nueva se suma a esta lista en el mismo commit que la crea.**
@@ -342,7 +344,8 @@ consulta traducida a lenguaje natural en `/admin?tab=bitacora`.
 Cada persona de la empresa entra **con su cuenta**, por el mismo login que la firma.
 
 - Los permisos los impone la base, por organización **y por rol**.
-- **Lista blanca, no filtro**: el cliente sólo ve lo que se decidió enseñar (`G02`).
+- **Lista blanca, no filtro**: el cliente no lee tablas; lee las funciones `cliente_*`,
+  con las columnas escritas una por una. Una tabla nueva nace cerrada para él.
 - `anon` **sigue sin ninguna política operativa**.
 - Summit entra a las empresas **de plataforma** sólo con soporte autorizado.
 

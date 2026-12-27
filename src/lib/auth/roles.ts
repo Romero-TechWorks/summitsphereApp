@@ -21,6 +21,10 @@ export type Rol = (typeof ROLES)[number]
  * Son los que ven la cartera completa: el socio, todo; administración, lo
  * comercial y lo fiscal de todos los clientes. Con una sola contraseña
  * comprometida se va la cartera entera de la firma, no un expediente.
+ *
+ * ⚠️ El `cliente` no está aquí y a veces también lo necesita: al administrador de
+ * su empresa se le exige, y eso no lo dice `usuarios.rol` sino
+ * `cliente_mi_acceso()` [F06·B1]. Lo resuelve `src/proxy.ts`.
  */
 export const ROLES_CON_MFA: readonly Rol[] = ['socio', 'administracion']
 
@@ -57,7 +61,7 @@ export const DESCRIPCION_ROL: Readonly<Record<Rol, { etiqueta: string; ayuda: st
   },
   cliente: {
     etiqueta: 'Cliente',
-    ayuda: 'Una persona del cliente. No ve nada hasta que se le asigna su organización.',
+    ayuda: 'Una persona del cliente. No ve nada hasta que se le asigna su empresa y su rol dentro de ella.',
   },
 }
 

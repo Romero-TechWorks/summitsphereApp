@@ -126,9 +126,8 @@ Decisiones intencionales. Cambiarlas rompe algo más.
    `workbox-*`), `/monitoring` (túnel de Sentry), `api/cron` (llega sin sesión, se
    autentica con `CRON_SECRET`) y los cuestionarios públicos (`c/`, `c$` y su API de
    envío). Si no, sin sesión se redirigen a `/login`, el navegador recibe HTML donde
-   espera JS y **el service worker no se registra**. ⚠️ **`portal` sigue excluido y ya
-   sobra**: se quita en `F06·B1`; mientras tanto, no crees nada bajo `/portal`, porque
-   nacería sin pedir sesión. Al añadir un generado a `public/` **o una ruta pública nueva**, súmalo al matcher
+   espera JS y **el service worker no se registra**. ⚠️ **`portal` ya no está
+   excluido** (`F06·B1`): el cliente entra con sesión, como todos. Al añadir un generado a `public/` **o una ruta pública nueva**, súmalo al matcher
    **en el mismo commit**. §7.1.
 
 3. **Config:** `next.config.mjs` (no `.ts`), con fork `@ducanh2912/next-pwa`. Los
@@ -172,8 +171,9 @@ Decisiones intencionales. Cambiarlas rompe algo más.
    Usar el incorrecto rompe cookies o hidratación.
 
 8. **Bitácora inmutable:** `audit_logs` no tiene UPDATE ni DELETE en RLS. Los
-   registros nunca se borran. ⚠️ Falta cubrir `TRUNCATE` y varias tablas, entre ellas
-   `mediciones`: va en `F06·B1`. En una firma de auditoría esto no es higiene: es el
+   registros nunca se borran, ni con `TRUNCATE`: ningún rol de la app lo tiene en
+   ninguna tabla de `public`. Una tabla nueva de dominio lleva su trigger de
+   `registrar_bitacora()`; las que no lo llevan, y por qué, en `docs/04`. En una firma de auditoría esto no es higiene: es el
    producto. Si la app que audita no puede demostrar quién cambió qué, no sirve.
 
 9. **TypeScript: cero `any`.** Todos los tipos salen de `src/types/database.ts`.

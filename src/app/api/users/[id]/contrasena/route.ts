@@ -6,6 +6,7 @@ import {
   contrasenaTemporal,
   error,
   MARCA_CAMBIO,
+  motivoDePlataforma,
   puedeAdministrar,
   socioQueLlama,
 } from '@/lib/api/usuarios'
@@ -21,6 +22,9 @@ import {
  * ⚠️ **No sobre la cuenta propia**: para eso está `/contrasena`, que pide la
  * sesión de quien la cambia. Resetearse a uno mismo por aquí sería cambiar la
  * contraseña sin pasar por el segundo factor de esa sesión.
+ *
+ * ⚠️ **Tampoco sobre la gente de una empresa de plataforma** [F06·B1]: ver
+ * `motivoDePlataforma()`.
  */
 export const dynamic = 'force-dynamic'
 
@@ -39,11 +43,14 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
 
     const { data: destino, error: falloDestino } = await admin
       .from('usuarios')
-      .select('id, correo, es_dev')
+      .select('id, correo, es_dev, rol')
       .eq('id', id)
       .maybeSingle()
     if (falloDestino) return error(500, falloDestino.message)
     if (!destino || !puedeAdministrar(llamante, destino)) return error(404, 'Esa cuenta no existe.')
+
+    const motivo = await motivoDePlataforma(admin, destino)
+    if (motivo) return error(403, motivo)
 
     const contrasena = contrasenaTemporal()
     const { error: fallo } = await admin.auth.admin.updateUserById(id, {
