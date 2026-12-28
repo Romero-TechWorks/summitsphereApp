@@ -1300,7 +1300,7 @@ asignar_primer_administrador(p_org, p_cuenta)     -- socio, una sola vez por emp
 
 ### `accesos_cortados`  [F06·B1]
 
-🆕 `20261227160000_corte_al_convertir.sql`, por aplicar (`G09`). Las cuentas `cliente` cuyos accesos dejaron
+✅ `20261227160000_corte_al_convertir.sql`. Las cuentas `cliente` cuyos accesos dejaron
 de servir al pasar su empresa a plataforma. Reglas en `docs/08` §5.
 
 | Columna | Tipo | Nota |

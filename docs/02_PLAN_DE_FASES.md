@@ -1477,13 +1477,13 @@ más cerrado. Lo que Summit cambie en las sesiones del 4 al 8 de enero se ajusta
   la empresa **de consultoría** (Summit lleva su expediente) de la **de plataforma**
   (lo lleva ella): en la segunda, Summit entra sólo con **soporte autorizado**, con
   vencimiento y registro.
-- **Corte al convertir** ✅ *código listo, 27 dic 2026 · `20261227160000` por aplicar (`G09`)*. Cuando
+- **Corte al convertir** ✅ *`20261227160000`, aplicada el 28 dic 2026 (`G09`)*. Cuando
   una empresa pasa a plataforma, dejan de servir las contraseñas, sesiones, segundos factores y ligas
   anteriores de su gente: con ellos se podía entrar sin soporte. Y en todas las empresas queda **una sola forma
   de subir archivos**, la que usa la app: nadie deja una subida preparada para terminarla después (`docs/08` §4). ⚠️ Una empresa que ya tuvo administrador no admite otro después, ni con una cuenta nueva: **hasta
   `B2` no se convierte ninguna empresa que ya tenga cuentas**. El detalle, en `docs/08` §5.
-- **Bitácora completa** ✅ *código listo, 27 dic 2026 · `20261227140000` y `20261227150000`
-  por aplicar*. Ningún rol de la app puede vaciar una tabla (`TRUNCATE`) ni ponerle un trigger,
+- **Bitácora completa** ✅ *`20261227140000` y `20261227150000`, aplicadas el
+  28 dic 2026*. Ningún rol de la app puede vaciar una tabla (`TRUNCATE`) ni ponerle un trigger,
   y ya se registran las que faltaban:
   - ⚠️ **`mediciones`**: quedó fuera a propósito en la Fase 02, para no llenar la bitácora de
     números. **Se revirtió** (26 dic 2026): corregir una medición **sobrescribía la anterior y

@@ -220,8 +220,8 @@ sin `WITH CHECK`, un consultor toma una fila que sí le toca y la reasigna a otr
 organización al editarla.
 
 La 6 no es una fuga: es la app rota, que recibe `permission denied`. Con la 7 se vacía o
-se calla la bitácora sin dejar rastro. ⚠️ **La 7 sale en rojo hasta aplicar en la base real**
-`20261227140000_bitacora_completa.sql` y `20261227150000_sin_permiso_trigger.sql`.
+se calla la bitácora sin dejar rastro. La 7 depende de
+`20261227140000_bitacora_completa.sql` y `20261227150000_sin_permiso_trigger.sql`, aplicadas el 28 dic 2026.
 
 **`bateria`** revisa el comportamiento. No usa secretos ni toca la base real: levanta una
 desechable, aplica las migraciones del repositorio, entra como cada rol e intenta leer y

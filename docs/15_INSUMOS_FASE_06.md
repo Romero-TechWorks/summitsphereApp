@@ -50,7 +50,7 @@
 
 | Bloque | Estado | Qué lo detiene |
 |---|---|---|
-| **B1 · Acceso seguro del cliente** | ✅ Código listo (28 dic 2026); faltan por aplicar sus cinco migraciones | Nada para empezar: se construye con las propuestas de §3. `POR-9` se confirma en la sesión 3 |
+| **B1 · Acceso seguro del cliente** | ✅ Construido y con sus cinco migraciones aplicadas (28 dic 2026) | Nada para empezar: se construye con las propuestas de §3. `POR-9` se confirma en la sesión 3 |
 | **B2 · Pantalla del cliente** | ❌ Sin empezar | Las decisiones de §3 |
 | **B3 · Reportes de la firma** | 🟡 Cinco imprimibles hechos; **seis más** por hacer | **Dos documentos** y las decisiones de §2. `REP-5` (el acta) pasa a la Fase 09 |
 | **B4 · Buscador global** | ✅ Construido y aplicado | Nada. 🧪 Recorrido J de `docs/12` |

@@ -27,9 +27,8 @@ cargues cuatro secretos (abajo). `rls-check` es la regla 1 de
 El trabajo `bateria` no pide ningún secreto ni toca la base real: levanta la suya, prueba
 las migraciones del repositorio y la apaga. ⚠️ No le agregues secretos.
 
-⚠️ **`aislamiento` va a salir en rojo, en el punto 7, hasta aplicar en la base real**
-`20261227140000_bitacora_completa.sql` y `20261227150000_sin_permiso_trigger.sql`. Es lo
-esperado, y el mensaje lo dice.
+El punto 7 de `aislamiento` depende de `20261227140000_bitacora_completa.sql` y
+`20261227150000_sin_permiso_trigger.sql`, aplicadas en la base real el 28 dic 2026.
 
 ⚠️ **`backup.yml` va a fallar todas las noches hasta que exista el bucket de R2.**
 Es a propósito: un respaldo que no está configurado tiene que verse, no

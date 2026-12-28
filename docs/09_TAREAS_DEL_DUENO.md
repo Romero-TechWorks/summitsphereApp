@@ -1293,7 +1293,9 @@ select u.nombre, u.correo, u.rol
    entonces, Summit conoce su contraseña temporal.
 3. **Se le explica a Summit en la sesión 3** (`docs/15` §5).
 
-### `G09` — Aplicar el corte de accesos al convertir · **Bloquea: convertir una empresa a plataforma** · 🆕 (27 dic 2026)
+### `G09` — Aplicar el corte de accesos al convertir · **Bloquea: convertir una empresa a plataforma** · ✅ aplicada (28 dic 2026)
+
+> Falta anotar la prueba (b). La espera de un día y lo que sigue bloqueado hasta `F06·B2` siguen vigentes.
 
 `20261227160000_corte_al_convertir.sql`, la **vigésima octava**. Va después de las otras cuatro de
 `F06·B1` (`20261227120000` a `20261227150000`), y ninguna empresa se convierte antes de aplicarla:

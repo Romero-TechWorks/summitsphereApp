@@ -22,11 +22,12 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
 ## Estado actual
 
 - **Construido y en producción:** fases 00 a 05, buscador, usuarios y configuración de la Fase 06, y los
-  cuestionarios NOM-035. Las 23 migraciones de `supabase/migrations/` están aplicadas.
-- **En curso (26 dic 2026):** Fase 06 · Cuentas de cliente, empezando por `F06·B1`, acceso seguro. El orden es
+  cuestionarios NOM-035. Las 28 migraciones de `supabase/migrations/` están aplicadas.
+- **En curso (28 dic 2026):** Fase 06 · Cuentas de cliente. `F06·B1`, acceso seguro, está construido y aplicado; sigue `B2`. El orden es
   **06 → 09 → 07 → 08** y manda [`docs/02_PLAN_DE_FASES.md`](docs/02_PLAN_DE_FASES.md).
 - ⚠️ **El cliente entra con cuenta, no por enlace.** `/portal/[token]` no se construye.
-- ⚠️ **No se da ninguna cuenta con rol `cliente` hasta cerrar `F06·B1`:** hoy podría editar su expediente.
+- ⚠️ **No se da ninguna cuenta con rol `cliente` hasta que `F06·B2` tenga su pantalla y sus requisitos previos**, ni se
+  convierte a plataforma ninguna empresa que ya tenga cuentas (`docs/02`, `F06·B2`).
 - **Pospuestos:** metas, embudo, finanzas y CFDI. No se construyen «de paso».
 - Si algo parece faltar, casi siempre está aplazado con motivo: búscalo en `docs/02` antes de arreglarlo.
 
