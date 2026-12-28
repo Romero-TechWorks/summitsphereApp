@@ -1477,14 +1477,21 @@ más cerrado. Lo que Summit cambie en las sesiones del 4 al 8 de enero se ajusta
   la empresa **de consultoría** (Summit lleva su expediente) de la **de plataforma**
   (lo lleva ella): en la segunda, Summit entra sólo con **soporte autorizado**, con
   vencimiento y registro.
-- **Bitácora completa.** `audit_logs` rechaza UPDATE y DELETE, pero falta cubrir
-  `TRUNCATE` y sumar las tablas que hoy no se registran:
+- **Corte al convertir** ✅ *`20261227160000`, aplicada el 28 dic 2026 (`G09`)*. Cuando
+  una empresa pasa a plataforma, dejan de servir las contraseñas, sesiones, segundos factores y ligas
+  anteriores de su gente: con ellos se podía entrar sin soporte. Y en todas las empresas queda **una sola forma
+  de subir archivos**, la que usa la app: nadie deja una subida preparada para terminarla después (`docs/08` §4). ⚠️ Una empresa que ya tuvo administrador no admite otro después, ni con una cuenta nueva: **hasta
+  `B2` no se convierte ninguna empresa que ya tenga cuentas**. El detalle, en `docs/08` §5.
+- **Bitácora completa** ✅ *`20261227140000` y `20261227150000`, aplicadas el
+  28 dic 2026*. Ningún rol de la app puede vaciar una tabla (`TRUNCATE`) ni ponerle un trigger,
+  y ya se registran las que faltaban:
   - ⚠️ **`mediciones`**: quedó fuera a propósito en la Fase 02, para no llenar la bitácora de
-    números. **Se revierte** (26 dic 2026): corregir una medición **sobrescribe la anterior y
-    no deja rastro**, y ese número decide si un indicador cumple. El ruido se resuelve con
+    números. **Se revirtió** (26 dic 2026): corregir una medición **sobrescribía la anterior y
+    no dejaba rastro**, y ese número decide si un indicador cumple. El ruido se resuelve con
     un filtro en la pantalla, no dejando de guardar.
   - Alcance, equipo y agenda de auditorías, `cambios_sgc_documentos`, y los catálogos
-    `norma_clausulas` y `nom_requisitos`, que quedaron fuera por el volumen al importar.
+    `norma_clausulas` y `nom_requisitos`: un cambio que no cambia nada no deja renglón, para
+    que importar no la llene.
   - **Siguen fuera, con motivo:** las respuestas y códigos de los cuestionarios, por el
     **anonimato**; los historiales, que ya son bitácora; y notificaciones y preferencias.
 - **Respaldo de fotos y adjuntos**, que la copia diaria no incluye, y una restauración de
@@ -1500,6 +1507,25 @@ más cerrado. Lo que Summit cambie en las sesiones del 4 al 8 de enero se ajusta
   vencimientos, calendario y documentos aprobados, según `G02`.
 - **Sube evidencia** de una acción; el responsable de Summit recibe el aviso.
 - El administrador de la empresa da de alta y de baja a **su** gente.
+- ⚠️ **Recuperar el acceso después de convertir. Requisito antes de convertir la primera empresa que ya
+  tenga cuentas:** su gente queda sin forma de entrar (`B1`, «Corte al convertir»). Cada quien pone su
+  contraseña **sin que Summit la conozca**, y antes confirma que el correo de acceso es suyo: Summit pudo
+  haberlo cambiado. Quien levante el corte vuelve a borrar sesiones, factores y ligas en la misma transacción,
+  y no acepta un token emitido antes.
+- **Requisitos que deja el corte** (`docs/08` §5):
+  - Al nombrar al primer administrador, borrar sus segundos factores, sesiones y ligas anteriores.
+  - Poder nombrar a otro administrador cuando el anterior quedó cortado, y rechazar **con su motivo** a una cuenta
+    cortada. Hoy la acepta, y esa empresa se queda sin quien entre.
+  - `motivoDePlataforma()` (`src/lib/api/usuarios.ts`) dice el motivo real. A un administrador cortado hoy le dice
+    que «todavía no activa su segundo factor», y no puede activarlo.
+  - Quitar los teléfonos de aviso (`push_suscripciones`) registrados antes del corte.
+  - No reutilizar rutas de archivos: una liga de lectura anterior enseña lo que haya en esa ruta.
+  - Al abrir Storage a la gente de la empresa, `impedir_archivo_de_plataforma()` deja pasar a quien sí puede
+    escribir en ella, y a nadie más. Sólo existe la subida normal (`.upload()`): ni ligas de subida ni subidas por
+    partes.
+- **Dos detalles de la cola de fotos:** el motivo de una foto rechazada porque la empresa ya se convirtió sale en
+  inglés; y, al recargar sin señal, la foto pendiente pierde su etiqueta «Por subir» en la ficha del hallazgo
+  (`PanelAdjuntos.tsx`). La foto no se pierde.
 - Aviso de privacidad al entrar por primera vez.
 - Los cuestionarios e informes NOM-035 se pueden montar aquí después: ya cuelgan
   de `org_id`.
@@ -1516,7 +1542,7 @@ más cerrado. Lo que Summit cambie en las sesiones del 4 al 8 de enero se ajusta
 ⚠️ En los textos anteriores al 26 dic 2026, «`F06·B1`» es el portal, «`F06·B2`» los
 reportes y «`F06·B3`» la administración, que ahora es `F06·B5`.
 
-## F06·B4 — Buscador global  ✅ *código listo, 23 sep 2026 · migración `G00` por aplicar*
+## F06·B4 — Buscador global  ✅ *código listo y migración `G00` aplicada, 23 sep 2026*
 
 Vista `indice_busqueda_global` + RPC `buscar_global` sobre organizaciones,
 proyectos, documentos, hallazgos, acciones y obligaciones. Por **prefijo**
@@ -1543,7 +1569,8 @@ proyectos, documentos, hallazgos, acciones y obligaciones. Por **prefijo**
   que la persona cambia al entrar (decisión del dueño), roles, reseteo y baja.
   Va por `/api/users` con `service_role` porque toca `auth.users`, y **la baja
   bloquea la cuenta en `auth`**: `activo = false` a secas no le cerraba la puerta
-  a un consultor, porque `mis_organizaciones()` no mira `activo`. La asignación a
+  a un consultor. Desde `F06·B1` (`20261227120000`) `mis_organizaciones()` también mira
+  `activo`; el bloqueo en `auth` se queda, porque es el que impide entrar. La asignación a
   organizaciones **se queda en la pestaña Equipo** del expediente.
 - **Configuración** ✅ *código listo, 23 sep 2026*: datos de la firma, **logotipo
   incrustado** (un `data:` dentro de la fila, para que el membrete salga sin
@@ -1571,6 +1598,8 @@ El detalle, en [`09_TAREAS_DEL_DUENO.md`](09_TAREAS_DEL_DUENO.md) y
 `G00` ✅ Migración del buscador. `G01` Reportes: dos documentos y sus decisiones.
 `G02` Decidir qué ve y qué hace cada rol del cliente. `G04` Revisar la configuración
 de la firma. `G06` Las cuatro sesiones. `G07` Los datos de los 2 pilotos.
+`G08` Segundo factor de todo el personal, antes de la primera empresa de plataforma.
+`G09` Aplicar el corte de accesos, con su consulta previa.
 `J04` Aviso de privacidad y contrato de datos, **antes de que entre un piloto**.
 `G03` (facturación) y `G05` (comercial y finanzas): ⏸️ **pospuestas**.
 
@@ -1604,7 +1633,16 @@ dominio, respaldos y workflows.
   Entra por el importador, con **redacción propia de Summit** (regla 12, `J01`).
 - **Tabla de correspondencia**: un registro ↔ varias cláusulas de varias normas. Hoy
   sólo existe para documentos (`documento_clausulas`); se extiende a riesgos,
-  objetivos, indicadores, procesos y demás. Agregar una norma es cargar su catálogo.
+  objetivos, indicadores, procesos y demás. Agregar una norma empieza por cargar su
+  catálogo; **sus funciones propias sí se programan** (ver «Después del MVP»).
+- **Qué contrató cada empresa** 🆕: normas y módulos activos, número de usuarios editores
+  y estado de la cuenta (prueba con fecha de término, activa o suspendida). Lo no
+  contratado no se pinta ni se consulta. ⚠️ **Suspender no borra**: la empresa puede leer y
+  exportar. Se activa a mano; el cobro automático no entra. Resuelve el hueco 39.
+- **Varias plantas** 🆕: procesos, riesgos, indicadores y documentos ganan planta
+  **opcional**; vacía significa «toda la empresa». Los sitios ya existen, y ya los usan
+  auditorías, hallazgos, obligaciones, vencimientos y capacitación. El permiso sigue
+  siendo por empresa mientras Summit no decida otra cosa (`POR-5`).
 
 ## F09·B2 — La cadena completa
 
@@ -1623,6 +1661,7 @@ dominio, respaldos y workflows.
   una con ejemplo y guía corta de qué revisa el auditor.
 - Plantillas versionadas: la empresa copia y adapta la suya.
 - **Política** con aprobación y **acuse de lectura**, igual que cualquier documento.
+- **Matriz de roles y responsabilidades** (5.3) 🆕, ligada a puestos y procesos.
 
 ## F09·B4 — Operación
 
@@ -1633,10 +1672,19 @@ dominio, respaldos y workflows.
 ## F09·B5 — Evaluación y revisión
 
 - **Acta de revisión por la dirección** (9.3) armada con los datos del periodo.
+- **Firma del acta** 🆕 (historia 12): la dirección la aprueba con **su propia cuenta** y
+  quedan su nombre, la fecha y la **versión aprobada**, que ya no se modifica; un cambio
+  posterior es una versión nueva. ⚠️ **No es una firma Part 11** ni se anuncia como tal.
 - **Recordatorio de eficacia** a los 90 días. La fecha ya se guarda; falta el aviso,
   que se cuelga del cron diario.
 - **Auditor externo invitado**: sólo lectura, con acceso que vence solo.
-- Exportación a PDF y a Excel.
+- **Exportación** 🆕: PDF de **cualquier registro** y Excel de **cualquier tabla**, con una
+  pieza común y no pantalla por pantalla. Sale sólo lo que esa persona puede ver.
+- **Avisos por correo** 🆕, además de la notificación: vencimientos, acciones y documentos
+  por leer. Respeta las preferencias que ya existen y se cuelga del cron diario. ⚠️ Necesita
+  un servicio de envío (`J06`) y nunca lleva datos del expediente: sólo el aviso y el enlace.
+- **Entrega del expediente** 🆕: una empresa de consultoría pasa a llevar su sistema sin
+  volver a capturarlo. Desde ahí, Summit entra sólo con soporte autorizado (`F06·B1`).
 
 ### Criterio de cierre — Fase 09
 
@@ -1646,16 +1694,39 @@ dominio, respaldos y workflows.
 
 ### Lo que NO entra en la Fase 09
 
-Cobro de suscripciones con CFDI, otras normas (14001, 45001 + NOM STPS, 27001,
-37301, 37001, 42001), dispositivos médicos y firmas **21 CFR Part 11**, sectoriales,
-Plan Consultor, inicio de sesión con Microsoft o Google, y Moodle. Se deciden cuando
-los pilotos validen el producto.
+Cobro automático de suscripciones con CFDI, los módulos de «Después del MVP», Plan
+Consultor, inicio de sesión con Microsoft o Google, Moodle, WhatsApp y API pública. Se
+deciden cuando los pilotos validen el producto.
+
+⚠️ **Por aclarar con Summit** (`ISO-6`): diseño y desarrollo (8.3) y liberación de producto
+(8.6). El documento de producto los pone en el núcleo, pero no en sus plantillas ni en sus
+historias. **Hoy no están en el alcance**; si un piloto los necesita, se suman y crece.
+
+### Después del MVP — los módulos que siguen
+
+Todos usan el mismo núcleo. **Sin fecha**: ningún módulo se construye sin clientes pagando
+la fase anterior, como pide la hoja de ruta de Summit. El orden es propuesta nuestra (`ISO-7`).
+
+| # | Módulo | Qué hay que construir |
+|---|---|---|
+| 1 | **Cumplimiento STPS**, la puerta de entrada; se contrata también solo | Cuestionario de alta, expediente para inspección, EPP, comisión mixta, permisos de trabajo, exámenes médicos por puesto y PASST. **Lo demás ya existe** (Fase 05 y cuestionarios NOM-035) |
+| 2 | **ISO 45001** | Identificación de peligros, incidentes y accidentes; el incumplimiento de una NOM entra como riesgo |
+| 3 | **ISO 14001** | Aspectos e impactos, residuos, emisiones y emergencias |
+| 4 | **ISO/IEC 27001** | Inventario de activos y Declaración de Aplicabilidad |
+| 5 | **ISO 37301 y 37001** | Debida diligencia, regalos, conflictos de interés y canal de denuncias (tabla propia, ver `docs/16`, tema 8) |
+| 6 | **ISO/IEC 42001** | Inventario de sistemas de IA y evaluación de impacto |
+| 7 | **Dispositivos médicos** | Expediente del dispositivo, ISO 14971, firmas Part 11 y validación |
+| 8 | **Sectoriales** | IATF 16949, ISO 22000, 50001, 14064 y 22301 |
+
+**Cursos y consultoría**, justo después del piloto: entregar a los participantes de un curso
+su empresa en prueba por 60 días, empezando **con un solo grupo**. Después, el Plan Consultor
+y la conexión con Moodle para que las DC-3 lleguen solas.
 
 ### Tareas del dueño — Fase 09
 
 `J00` Mudanza de repositorio y despliegue. `J01` Catálogo ISO 9001:2026 redactado
 por Summit. `J02` Contenido de las plantillas. `J03` El sistema actual de cada
-piloto. `J05` Acordar la auditoría simulada. (`J04` se resuelve en la Fase 06.)
+piloto. `J05` Acordar la auditoría simulada. `J06` Elegir el servicio de correo. (`J04` se resuelve en la Fase 06.)
 
 ---
 

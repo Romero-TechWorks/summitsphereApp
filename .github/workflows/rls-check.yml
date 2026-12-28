@@ -5,7 +5,9 @@
 # y que ese candado vive en la BASE, no en el frontend. Una regla que sólo está
 # escrita en un documento se rompe en tres meses. Ésta se revisa sola.
 #
-# Cinco comprobaciones, todas contra la base real:
+# Son dos trabajos, y ninguno reemplaza al otro:
+#
+# A. `aislamiento` revisa la FORMA de la base real. Sólo lee.
 #
 #   1. Tablas de dominio sin RLS activo                      → FALLA
 #   2. Vistas sin security_invoker = true                    → FALLA
@@ -15,16 +17,23 @@
 #   6. Tablas sin GRANT de SELECT para `authenticated`       → FALLA
 #      (desde el 30 oct 2026 Supabase ya no lo concede solo; sin él la app
 #      recibe «permission denied» — no es fuga, es la app rota)
+#   7. Tablas que dan TRUNCATE o TRIGGER a un rol de la app  → FALLA
+#      (con ellos se vacía o se calla la bitácora sin dejar rastro)
 #
-# Las tres primeras son fugas. Las dos últimas casi siempre son un descuido,
-# pero tienen excepciones legítimas, así que avisan sin tumbar el job.
+# La 4 y la 5 casi siempre son un descuido, pero tienen excepciones legítimas,
+# así que avisan sin tumbar el trabajo.
 #
-# Secretos:
-#   SUPABASE_DB_URL   el mismo Session Pooler que usa backup.yml
+#   Secreto: SUPABASE_DB_URL, el mismo Session Pooler que usa backup.yml.
 #
-# El equivalente manual y más completo —crear dos usuarios de organizaciones
-# distintas y comprobar que ninguno ve al otro— es scripts/verificar_aislamiento.mjs
-# (Fase 00). Este workflow no lo reemplaza: revisa la forma, no el comportamiento.
+# B. `bateria` revisa el COMPORTAMIENTO de las migraciones del repositorio, en
+#    una base desechable que levanta y apaga aquí mismo. Entra como cada rol e
+#    intenta leer y escribir en otra empresa: tablas, funciones, archivos,
+#    soporte, bitácora y carreras.
+#
+#   ⚠️ Sin ningún secreto, y así se queda: no conoce la base real.
+#   En local son los mismos dos comandos, desde la raíz del repositorio:
+#     bash supabase/pruebas/f06_b1/correr.sh
+#     bash supabase/pruebas/f06_b1/aislamiento.sh
 # ============================================================================
 
 name: Auditoría de aislamiento (RLS)
@@ -35,9 +44,14 @@ on:
     paths:
       - 'supabase/**'
       - '.github/workflows/rls-check.yml'
+      - 'scripts/verificar_aislamiento.mjs'
+      - 'src/app/api/**'
   pull_request:
     paths:
       - 'supabase/**'
+      - '.github/workflows/rls-check.yml'
+      - 'scripts/verificar_aislamiento.mjs'
+      - 'src/app/api/**'
   schedule:
     - cron: '0 13 * * 1'     # lunes 13:00 UTC ≈ 07:00 CDMX
   workflow_dispatch:
@@ -183,6 +197,32 @@ jobs:
           fi
 
           echo "──────────────────────────────────────────────────────────"
+          echo "7. Tablas que dan TRUNCATE o TRIGGER a un rol de la app"
+          # TRUNCATE vacía una tabla sin disparar la bitácora. Con TRIGGER se le
+          # cuelga a audit_logs una función que la calla. El RLS no frena ninguno.
+          DE_MAS="$(psql "$PGURL" -tAX -c "
+            SELECT string_agg(x.rol || ' ' || x.permiso || ' en ' || x.n || ' tablas (' || x.ejemplo || '…)', '; ' ORDER BY x.rol, x.permiso)
+            FROM (
+              SELECT r.rol, p.permiso, count(*) AS n, min(c.relname) AS ejemplo
+              FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace,
+                   unnest(ARRAY['anon','authenticated','service_role']) AS r(rol),
+                   unnest(ARRAY['TRUNCATE','TRIGGER']) AS p(permiso)
+              WHERE n.nspname = 'public' AND c.relkind IN ('r','p','v','m','f')
+                AND has_table_privilege(r.rol, c.oid, p.permiso)
+              GROUP BY r.rol, p.permiso
+            ) x;")"
+          if [ -n "$DE_MAS" ]; then
+            echo "::error::Permisos que ningún rol de la app debe tener: $DE_MAS"
+            echo "   Los quitan 20261227140000_bitacora_completa.sql (TRUNCATE) y"
+            echo "   20261227150000_sin_permiso_trigger.sql (TRIGGER)."
+            echo "   Mientras no estén aplicadas en la base real, este rojo es lo esperado."
+            echo "   Si ya lo están, alguien repitió un 'grant all on all tables'."
+            FALLO=1
+          else
+            echo "   OK — nadie de la app vacía una tabla ni le pone un trigger."
+          fi
+
+          echo "──────────────────────────────────────────────────────────"
           echo "Resumen de políticas por tabla:"
           psql "$PGURL" -X -c "
             SELECT tablename AS tabla,
@@ -194,3 +234,29 @@ jobs:
             GROUP BY tablename ORDER BY tablename;"
 
           exit $FALLO
+
+  # ⚠️ Sin secretos: no agregues ninguno, ni un `env:` que los lea. Todo lo que
+  # necesita se inventa en la corrida y se borra con ella. Las versiones de las
+  # imágenes están fijas en los dos guiones, no aquí: así son las de local.
+  bateria:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Sin `npm ci`: la batería no usa dependencias.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Migraciones y candados, en SQL
+        run: bash supabase/pruebas/f06_b1/correr.sh
+
+      # Aunque la anterior falle: cada una dice algo distinto.
+      - name: Ataques con servicios reales, por la API
+        if: ${{ !cancelled() }}
+        run: bash supabase/pruebas/f06_b1/aislamiento.sh

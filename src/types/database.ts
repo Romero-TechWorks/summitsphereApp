@@ -14,6 +14,49 @@ export type Database = {
   }
   public: {
     Tables: {
+      accesos_cortados: {
+        Row: {
+          cortado_en: string
+          cortado_por: string | null
+          org_id: string
+          usuario_id: string
+        }
+        Insert: {
+          cortado_en?: string
+          cortado_por?: string | null
+          org_id: string
+          usuario_id: string
+        }
+        Update: {
+          cortado_en?: string
+          cortado_por?: string | null
+          org_id?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accesos_cortados_cortado_por_fkey"
+            columns: ["cortado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accesos_cortados_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accesos_cortados_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       acciones: {
         Row: {
           actualizado_en: string
@@ -2937,6 +2980,7 @@ export type Database = {
           razon_social: string
           rfc: string | null
           tamano: string | null
+          tipo_servicio: string
         }
         Insert: {
           actualizado_en?: string
@@ -2952,6 +2996,7 @@ export type Database = {
           razon_social: string
           rfc?: string | null
           tamano?: string | null
+          tipo_servicio?: string
         }
         Update: {
           actualizado_en?: string
@@ -2967,6 +3012,7 @@ export type Database = {
           razon_social?: string
           rfc?: string | null
           tamano?: string | null
+          tipo_servicio?: string
         }
         Relationships: [
           {
@@ -4134,6 +4180,99 @@ export type Database = {
           },
         ]
       }
+      soportes_autorizados: {
+        Row: {
+          estado: string
+          id: string
+          motivo: string
+          org_id: string
+          persona_correo: string
+          persona_id: string
+          persona_nombre: string
+          respondido_en: string | null
+          respondido_por: string | null
+          revocado_en: string | null
+          revocado_por: string | null
+          solicitado_en: string
+          solicitado_por: string
+          solicitante_correo: string
+          solicitante_nombre: string
+          vence_en: string | null
+        }
+        Insert: {
+          estado?: string
+          id?: string
+          motivo: string
+          org_id: string
+          persona_correo: string
+          persona_id: string
+          persona_nombre: string
+          respondido_en?: string | null
+          respondido_por?: string | null
+          revocado_en?: string | null
+          revocado_por?: string | null
+          solicitado_en?: string
+          solicitado_por: string
+          solicitante_correo: string
+          solicitante_nombre: string
+          vence_en?: string | null
+        }
+        Update: {
+          estado?: string
+          id?: string
+          motivo?: string
+          org_id?: string
+          persona_correo?: string
+          persona_id?: string
+          persona_nombre?: string
+          respondido_en?: string | null
+          respondido_por?: string | null
+          revocado_en?: string | null
+          revocado_por?: string | null
+          solicitado_en?: string
+          solicitado_por?: string
+          solicitante_correo?: string
+          solicitante_nombre?: string
+          vence_en?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "soportes_autorizados_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "soportes_autorizados_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "soportes_autorizados_respondido_por_fkey"
+            columns: ["respondido_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "soportes_autorizados_revocado_por_fkey"
+            columns: ["revocado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "soportes_autorizados_solicitado_por_fkey"
+            columns: ["solicitado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tareas_etapa: {
         Row: {
           actualizado_en: string
@@ -4274,27 +4413,40 @@ export type Database = {
       }
       usuarios_organizaciones: {
         Row: {
+          contacto_id: string | null
           creado_en: string
           creado_por: string | null
           org_id: string
           papel: string
+          rol_cliente: string | null
           usuario_id: string
         }
         Insert: {
+          contacto_id?: string | null
           creado_en?: string
           creado_por?: string | null
           org_id: string
           papel?: string
+          rol_cliente?: string | null
           usuario_id: string
         }
         Update: {
+          contacto_id?: string | null
           creado_en?: string
           creado_por?: string | null
           org_id?: string
           papel?: string
+          rol_cliente?: string | null
           usuario_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "usuarios_organizaciones_contacto_id_fkey"
+            columns: ["contacto_id"]
+            isOneToOne: false
+            referencedRelation: "contactos"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "usuarios_organizaciones_creado_por_fkey"
             columns: ["creado_por"]
@@ -4465,6 +4617,16 @@ export type Database = {
       }
     }
     Functions: {
+      acceso_cortado: { Args: { p_usuario: string }; Returns: boolean }
+      acceso_de_cliente: {
+        Args: never
+        Returns: {
+          contacto_id: string
+          falta_segundo_factor: boolean
+          org_id: string
+          rol_cliente: string
+        }[]
+      }
       armar_resumen_diario: {
         Args: never
         Returns: {
@@ -4472,6 +4634,14 @@ export type Database = {
           titulo: string
           usuario_id: string
         }[]
+      }
+      asignar_primer_administrador: {
+        Args: { p_cuenta: string; p_org: string }
+        Returns: undefined
+      }
+      aviso_permitido: {
+        Args: { p_escribir: boolean; p_org: string }
+        Returns: boolean
       }
       buscar_global: {
         Args: { p_consulta: string; p_limite?: number }
@@ -4485,6 +4655,132 @@ export type Database = {
           org_id: string
           organizacion: string
           rango: number
+          tipo: string
+          titulo: string
+        }[]
+      }
+      cliente_acciones: {
+        Args: never
+        Returns: {
+          avance_pct: number
+          descripcion: string
+          estado: string
+          fecha_compromiso: string
+          folio: string
+          id: string
+        }[]
+      }
+      cliente_avance: {
+        Args: never
+        Returns: {
+          documentado: number
+          evidenciado: number
+          implementado: number
+          no_aplica: number
+          no_iniciado: number
+          nombre: string
+          norma: string
+          total: number
+        }[]
+      }
+      cliente_dc3_pendientes: {
+        Args: never
+        Returns: {
+          curso: string
+          fecha: string
+          pendientes: number
+        }[]
+      }
+      cliente_documentos: {
+        Args: never
+        Returns: {
+          codigo: string
+          fecha_aprobacion: string
+          fecha_vigencia: string
+          id: string
+          tipo: string
+          titulo: string
+          version: string
+        }[]
+      }
+      cliente_hallazgos: {
+        Args: never
+        Returns: {
+          abierto: boolean
+          descripcion: string
+          fecha_compromiso: string
+          folio: string
+          id: string
+          tipo: string
+        }[]
+      }
+      cliente_informes: {
+        Args: never
+        Returns: {
+          auditoria_id: string
+          fecha_emision: string
+          folio: string
+          titulo: string
+        }[]
+      }
+      cliente_mi_acceso: {
+        Args: never
+        Returns: {
+          empresa: string
+          falta_segundo_factor: boolean
+          rol_cliente: string
+        }[]
+      }
+      cliente_responder_soporte: {
+        Args: { p_autoriza: boolean; p_id: string }
+        Returns: undefined
+      }
+      cliente_revocar_soporte: { Args: { p_id: string }; Returns: undefined }
+      cliente_semaforo_nom: {
+        Args: never
+        Returns: {
+          cumple: number
+          en_proceso: number
+          no_cumple: number
+          nom: string
+          nombre: string
+          parcial: number
+          sin_evaluar: number
+          total: number
+        }[]
+      }
+      cliente_soportes: {
+        Args: never
+        Returns: {
+          estado: string
+          id: string
+          motivo: string
+          persona: string
+          persona_correo: string
+          respondido_en: string
+          revocado_en: string
+          solicitado_en: string
+          solicitante: string
+          solicitante_correo: string
+          vence_en: string
+        }[]
+      }
+      cliente_vencimientos: {
+        Args: never
+        Returns: {
+          estado: string
+          id: string
+          nombre: string
+          sitio: string
+          vence_en: string
+        }[]
+      }
+      cliente_visitas: {
+        Args: never
+        Returns: {
+          fecha_fin: string
+          fecha_inicio: string
+          id: string
           tipo: string
           titulo: string
         }[]
@@ -4509,6 +4805,10 @@ export type Database = {
           total_convocado: number
         }[]
       }
+      cuest_bitacora_visible: {
+        Args: { p_fila: Json; p_org: string; p_registro: string }
+        Returns: boolean
+      }
       cuest_catalogos_validos: {
         Args: { p_catalogos: Json; p_requeridos: string[] }
         Returns: boolean
@@ -4526,6 +4826,7 @@ export type Database = {
         Returns: string
       }
       cuest_hash_credencial: { Args: { p_credencial: string }; Returns: string }
+      cuest_organizaciones: { Args: never; Returns: string[] }
       cuest_respuestas_gr3: {
         Args: { p_aplicacion: string }
         Returns: {
@@ -4539,6 +4840,8 @@ export type Database = {
       cuest_soy_lector_gr1: { Args: { p_org: string }; Returns: boolean }
       dearmor: { Args: { "": string }; Returns: string }
       dias_por_vencer: { Args: never; Returns: number }
+      empresa_que_administro: { Args: never; Returns: string }
+      es_conexion_directa: { Args: never; Returns: boolean }
       es_socio: { Args: never; Returns: boolean }
       gen_random_uuid: { Args: never; Returns: string }
       gen_salt: { Args: { "": string }; Returns: string }
@@ -4550,9 +4853,17 @@ export type Database = {
         Args: { p_nom: string; p_org: string; p_sitio: string }
         Returns: number
       }
+      hallazgos_para_cliente: { Args: { p_org: string }; Returns: string[] }
       meses_de_programa_validos: { Args: { p: Json }; Returns: boolean }
+      mi_acceso_cortado: { Args: never; Returns: boolean }
+      mi_cuenta_activa: { Args: never; Returns: boolean }
       mis_organizaciones: { Args: never; Returns: string[] }
       org_de_la_ruta: { Args: { p_ruta: string }; Returns: string }
+      organizaciones_de_storage: { Args: never; Returns: string[] }
+      origen_en_otra_empresa: {
+        Args: { p_antes: Json; p_despues: Json; p_tabla: unknown }
+        Returns: boolean
+      }
       pgp_armor_headers: {
         Args: { "": string }
         Returns: Record<string, unknown>[]
@@ -4569,8 +4880,19 @@ export type Database = {
         Returns: boolean
       }
       registrar_inicio_sesion: { Args: never; Returns: undefined }
+      soporte_solicitar: {
+        Args: { p_motivo: string; p_org: string; p_persona: string }
+        Returns: string
+      }
       soy_dev: { Args: never; Returns: boolean }
+      soy_interno: { Args: never; Returns: boolean }
+      tengo_soporte: { Args: { p_org: string }; Returns: boolean }
       texto_busqueda: { Args: { p_texto: string }; Returns: string }
+      tiene_administrador_activo: { Args: { p_org: string }; Returns: boolean }
+      tiene_segundo_factor: {
+        Args: { p_hasta: string; p_persona: string }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never

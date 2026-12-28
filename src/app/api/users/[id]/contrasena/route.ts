@@ -6,6 +6,7 @@ import {
   contrasenaTemporal,
   error,
   MARCA_CAMBIO,
+  motivoDePlataforma,
   puedeAdministrar,
   socioQueLlama,
 } from '@/lib/api/usuarios'
@@ -21,6 +22,9 @@ import {
  * ⚠️ **No sobre la cuenta propia**: para eso está `/contrasena`, que pide la
  * sesión de quien la cambia. Resetearse a uno mismo por aquí sería cambiar la
  * contraseña sin pasar por el segundo factor de esa sesión.
+ *
+ * ⚠️ **Tampoco sobre la gente de una empresa de plataforma** [F06·B1]: ver
+ * `motivoDePlataforma()`.
  */
 export const dynamic = 'force-dynamic'
 
@@ -39,11 +43,14 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
 
     const { data: destino, error: falloDestino } = await admin
       .from('usuarios')
-      .select('id, correo, es_dev')
+      .select('id, correo, es_dev, rol')
       .eq('id', id)
       .maybeSingle()
     if (falloDestino) return error(500, falloDestino.message)
     if (!destino || !puedeAdministrar(llamante, destino)) return error(404, 'Esa cuenta no existe.')
+
+    const motivo = await motivoDePlataforma(admin, destino)
+    if (motivo) return error(403, motivo)
 
     const contrasena = contrasenaTemporal()
     const { error: fallo } = await admin.auth.admin.updateUserById(id, {
@@ -51,7 +58,12 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       // Se MEZCLA con lo que ya tiene `user_metadata`; no borra el nombre.
       user_metadata: MARCA_CAMBIO,
     })
-    if (fallo) return error(500, mensajeDeError(fallo))
+    if (fallo) {
+      // La empresa pudo pasar a plataforma después de revisarla: entonces la base rechaza la
+      // contraseña (`impedir_acceso_cortado()`), y aquí se dice por qué.
+      const cortada = await motivoDePlataforma(admin, destino)
+      return cortada ? error(403, cortada) : error(500, mensajeDeError(fallo))
+    }
 
     const bitacora = await anotar(admin, llamante, id, 'UPDATE', `Contraseña temporal nueva para ${destino.correo}`)
 

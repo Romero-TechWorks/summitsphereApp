@@ -57,6 +57,41 @@ export function puedeAdministrar(llamante: Llamante, destino: { es_dev: boolean 
 }
 
 /**
+ * Por qué Summit no puede ponerle contraseña a esta cuenta, o `null` si puede
+ * [F06·B1]. Con la contraseña de alguien de una empresa de **plataforma**, un socio
+ * entraría a su expediente sin soporte autorizado.
+ *
+ * ⚠️ La del `administrador` sí se puede, pero **sólo si ya tiene su segundo factor
+ * verificado**: es lo que impide entrar con la contraseña nueva. Sin él, quien la
+ * recibe registraría el suyo y se autorizaría el soporte.
+ */
+export async function motivoDePlataforma(
+  admin: ReturnType<typeof createAdminClient>,
+  destino: { id: string; rol: string },
+): Promise<string | null> {
+  if (destino.rol !== 'cliente') return null
+
+  const { data: asignaciones, error: fallo } = await admin
+    .from('usuarios_organizaciones')
+    .select('rol_cliente, organizaciones!inner(tipo_servicio)')
+    .eq('usuario_id', destino.id)
+    .eq('organizaciones.tipo_servicio', 'plataforma')
+  if (fallo) throw fallo
+  if (asignaciones.length === 0) return null
+
+  if (asignaciones.some((a) => a.rol_cliente !== 'administrador')) {
+    return 'Esta cuenta es de una empresa de plataforma: Summit no puede ponerle contraseña.'
+  }
+
+  const { data: segundoFactor, error: falloFactores } = await admin.auth.admin.mfa.listFactors({ userId: destino.id })
+  if (falloFactores) throw falloFactores
+  if (!segundoFactor.factors.some((f) => f.status === 'verified')) {
+    return 'El administrador de esta empresa todavía no activa su segundo factor: Summit no puede ponerle otra contraseña.'
+  }
+  return null
+}
+
+/**
  * Una contraseña temporal: `Xk7m-Qp3r-Hn9w`.
  *
  * Doce caracteres al azar de un alfabeto **sin los que se confunden al dictarla

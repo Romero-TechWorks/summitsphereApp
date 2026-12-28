@@ -8,12 +8,11 @@ import { anotar, error, puedeAdministrar, socioQueLlama } from '@/lib/api/usuari
  * `PATCH /api/users/[id]` — **dar de baja o reactivar una cuenta** [F06·B3].
  *
  * ⚠️ **Por qué no es un `update` de `usuarios.activo` por la cola, como el
- * rol.** `activo = false` le quita a alguien ser socio (`es_socio()` lo mira),
- * pero **no le cierra la puerta**: `mis_organizaciones()` no mira `activo`, así
- * que un consultor dado de baja seguiría entrando y viendo los expedientes que
- * tenía asignados. La baja de verdad es **bloquear la cuenta en `auth`**
- * (`ban_duration`), y eso sólo lo hace `service_role`. Las dos cosas van juntas,
- * aquí.
+ * rol.** `activo = false` ya le quita los datos —`mis_organizaciones()` y
+ * `es_socio()` lo miran [F06·B1]—, pero **no le cierra la puerta**: seguiría
+ * iniciando sesión en una app vacía. La baja completa incluye **bloquear la
+ * cuenta en `auth`** (`ban_duration`), y eso sólo lo hace `service_role`. Las
+ * dos cosas van juntas, aquí.
  *
  * ⚠️ **Nada se borra.** Una cuenta que firmó hallazgos y aprobó documentos es
  * evidencia (regla 13): se bloquea y deja de aparecer en los desplegables.

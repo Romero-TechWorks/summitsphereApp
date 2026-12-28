@@ -22,11 +22,12 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
 ## Estado actual
 
 - **Construido y en producción:** fases 00 a 05, buscador, usuarios y configuración de la Fase 06, y los
-  cuestionarios NOM-035. Las 23 migraciones de `supabase/migrations/` están aplicadas.
-- **En curso (26 dic 2026):** Fase 06 · Cuentas de cliente, empezando por `F06·B1`, acceso seguro. El orden es
+  cuestionarios NOM-035. Las 28 migraciones de `supabase/migrations/` están aplicadas.
+- **En curso (28 dic 2026):** Fase 06 · Cuentas de cliente. `F06·B1`, acceso seguro, está construido y aplicado; sigue `B2`. El orden es
   **06 → 09 → 07 → 08** y manda [`docs/02_PLAN_DE_FASES.md`](docs/02_PLAN_DE_FASES.md).
 - ⚠️ **El cliente entra con cuenta, no por enlace.** `/portal/[token]` no se construye.
-- ⚠️ **No se da ninguna cuenta con rol `cliente` hasta cerrar `F06·B1`:** hoy podría editar su expediente.
+- ⚠️ **No se da ninguna cuenta con rol `cliente` hasta que `F06·B2` tenga su pantalla y sus requisitos previos**, ni se
+  convierte a plataforma ninguna empresa que ya tenga cuentas (`docs/02`, `F06·B2`).
 - **Pospuestos:** metas, embudo, finanzas y CFDI. No se construyen «de paso».
 - Si algo parece faltar, casi siempre está aplazado con motivo: búscalo en `docs/02` antes de arreglarlo.
 
@@ -63,7 +64,12 @@ commit**. La documentación es parte del producto.
 Una línea por decisión; el motivo está en `docs/16`, en el tema que se indica.
 
 **Base y permisos** (tema 2)
-- `mis_organizaciones()` ya incluye al socio y la partición de pruebas. Quién **escribe** lo decide `puedo_editar_org()`.
+- `mis_organizaciones()` ya incluye al socio y la partición de pruebas. No devuelve nada a un `cliente` ni a una cuenta de
+  baja, y una empresa de plataforma sólo a quien tiene soporte vigente. Quién **escribe** lo decide `puedo_editar_org()`.
+- Un `cliente` no lee tablas, lee funciones `cliente_*`. Una tabla nueva con `org_id` lleva sus candados de empresa y su
+  bitácora, y se siembra en la prueba de aislamiento.
+- En Storage sólo se sube con `.upload()`: ni ligas de subida, ni `update`, `copy` o `move`, ni subidas por partes.
+- `accesos_cortados` no la escribe nadie: la llena la base al convertir una empresa a plataforma.
 - `dev` es una marca encima del rol, no un rol. Sin `org_id`, una tabla compara `es_demo` contra `soy_dev()`.
 - **Los tipos se generan del Supabase local en Docker**, con todas las migraciones, y **nunca con `--linked`**:
   `npx supabase gen types typescript --local > src/types/database.ts`, en el mismo commit que toca el esquema.
@@ -126,9 +132,8 @@ Decisiones intencionales. Cambiarlas rompe algo más.
    `workbox-*`), `/monitoring` (túnel de Sentry), `api/cron` (llega sin sesión, se
    autentica con `CRON_SECRET`) y los cuestionarios públicos (`c/`, `c$` y su API de
    envío). Si no, sin sesión se redirigen a `/login`, el navegador recibe HTML donde
-   espera JS y **el service worker no se registra**. ⚠️ **`portal` sigue excluido y ya
-   sobra**: se quita en `F06·B1`; mientras tanto, no crees nada bajo `/portal`, porque
-   nacería sin pedir sesión. Al añadir un generado a `public/` **o una ruta pública nueva**, súmalo al matcher
+   espera JS y **el service worker no se registra**. ⚠️ **`portal` ya no está
+   excluido** (`F06·B1`): el cliente entra con sesión, como todos. Al añadir un generado a `public/` **o una ruta pública nueva**, súmalo al matcher
    **en el mismo commit**. §7.1.
 
 3. **Config:** `next.config.mjs` (no `.ts`), con fork `@ducanh2912/next-pwa`. Los
@@ -172,8 +177,9 @@ Decisiones intencionales. Cambiarlas rompe algo más.
    Usar el incorrecto rompe cookies o hidratación.
 
 8. **Bitácora inmutable:** `audit_logs` no tiene UPDATE ni DELETE en RLS. Los
-   registros nunca se borran. ⚠️ Falta cubrir `TRUNCATE` y varias tablas, entre ellas
-   `mediciones`: va en `F06·B1`. En una firma de auditoría esto no es higiene: es el
+   registros nunca se borran, ni con `TRUNCATE`: ningún rol de la app lo tiene en
+   ninguna tabla de `public`, ni tampoco `TRIGGER`, con el que se callaría. Una tabla nueva de dominio lleva su trigger de
+   `registrar_bitacora()`; las que no lo llevan, y por qué, en `docs/04`. En una firma de auditoría esto no es higiene: es el
    producto. Si la app que audita no puede demostrar quién cambió qué, no sirve.
 
 9. **TypeScript: cero `any`.** Todos los tipos salen de `src/types/database.ts`.

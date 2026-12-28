@@ -50,7 +50,7 @@
 
 | Bloque | Estado | Qué lo detiene |
 |---|---|---|
-| **B1 · Acceso seguro del cliente** | ▶️ Es el que sigue (desde el 26 dic 2026) | Nada para empezar: se construye con las propuestas de §3. `POR-9` se confirma en la sesión 3 |
+| **B1 · Acceso seguro del cliente** | ✅ Construido y con sus cinco migraciones aplicadas (28 dic 2026) | Nada para empezar: se construye con las propuestas de §3. `POR-9` se confirma en la sesión 3 |
 | **B2 · Pantalla del cliente** | ❌ Sin empezar | Las decisiones de §3 |
 | **B3 · Reportes de la firma** | 🟡 Cinco imprimibles hechos; **seis más** por hacer | **Dos documentos** y las decisiones de §2. `REP-5` (el acta) pasa a la Fase 09 |
 | **B4 · Buscador global** | ✅ Construido y aplicado | Nada. 🧪 Recorrido J de `docs/12` |
@@ -212,6 +212,8 @@ contador», **no se pide nada más** y el módulo se queda apagado.
 | **ISO-3** | 📄 | **El sistema actual de cada piloto**, tal cual esté | Dice qué tan grande es la carga (`J03`) |
 | **ISO-4** | ❓ | **¿Los pilotos están certificados?** ¿En qué versión y cuándo es su próxima auditoría? | Si están en la 2015, su paso a la 2026 es parte de la prueba |
 | **ISO-5** | ❓ | **¿Quién hace la auditoría simulada y con qué criterio se aprueba?** | Es el cierre del MVP (`J05`) |
+| **ISO-6** | ❓ | **¿Los pilotos necesitan diseño y desarrollo (8.3) y liberación de producto (8.6)?** | El documento de producto los pone en el núcleo, pero no en las plantillas ni en las historias. Si los necesitan, crece el alcance |
+| **ISO-7** | ❓ | **¿Les parece bien el orden de los módulos?** Proponemos STPS primero | Su hoja de ruta no ubica 37301, 37001 ni 42001 |
 
 ---
 
@@ -242,13 +244,18 @@ app**, no sólo con notas.
 - **Enseñar** el criterio de cierre (§0) para aterrizar de qué se habla.
 - **Decidir** `POR-9` primero, y después `POR-1` a `POR-6`, **renglón por
   renglón**: si no lo marcan, no sale.
+- **Explicar** el límite de `POR-9`. En una empresa de plataforma, Summit no ve el expediente sin permiso,
+  pero sí administra las cuentas de su propia gente y crea la del primer administrador. La app no puede
+  impedir por sí sola que alguien use una de esas cuentas. Por eso se acuerdan dos medidas:
+  - **Todo el personal de Summit activa su segundo factor** antes de la primera empresa de plataforma.
+  - **Cada administrador activa el suyo durante el alta**, no después.
 - **Pedir** `POR-7` y aclarar `POR-10`.
 
 ### Sesión 4 · ISO 9001:2026 y pilotos  *(con el socio y quien domine la norma)*
 
 - **Repasar** qué entra y qué no en la Fase 09 (`docs/02`).
 - **Pedir:** `POR-8`, `ISO-1`, `ISO-2`, `ISO-3`, con nombre y fecha de entrega.
-- **Decidir:** `ISO-4`, `ISO-5`.
+- **Decidir:** `ISO-4`, `ISO-5`, `ISO-6`, `ISO-7`.
 
 ---
 

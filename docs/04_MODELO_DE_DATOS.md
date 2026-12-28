@@ -33,6 +33,7 @@ La raíz de la multi-tenencia. **Todo cuelga de aquí.**
 | `logotipo_url` | text | |
 | `estado` | text CHECK | `prospecto` · `activo` · `pausado` · `cerrado` |
 | `notas` | text | |
+| `tipo_servicio` | text CHECK NOT NULL default `consultoria` | [F06·B1] `consultoria` · `plataforma`. En la segunda, Summit sólo lee con soporte autorizado. La fija un socio y **no regresa desde la app** (`proteger_tipo_de_empresa()`) |
 | `es_demo` | boolean NOT NULL default false | **La partición de pruebas.** De qué lado vive este cliente. La sella `sellar_particion()` al crearlo y no se cambia desde la app |
 
 ⚠️ **`es_demo` es la raíz de la partición, igual que `organizaciones` es la raíz
@@ -71,10 +72,13 @@ El vínculo es la tabla siguiente.
 |---|---|---|
 | `usuario_id` | uuid FK | |
 | `org_id` | uuid FK | |
-| `papel` | text CHECK | `lider` · `apoyo` · `auditor` · `lectura` |
+| `papel` | text CHECK | `lider` · `apoyo` · `auditor` · `lectura`. **Del personal de la firma**; en un `cliente` la base lo sella en `lectura` |
+| `rol_cliente` | text CHECK, nullable | [F06·B1] `administrador` · `responsable` · `colaborador` · `dueno_proceso` · `auditor_interno` · `auditor_externo`. Sólo en cuentas `cliente` y en una sola empresa. **Dan acceso los tres primeros**; los demás, en la Fase 09 |
+| `contacto_id` | uuid FK, nullable | [F06·B1] Qué contacto de esa misma empresa es la persona: por él se reconocen «sus» acciones |
 | PK compuesta | `(usuario_id, org_id)` | |
 
-De aquí sale `mis_organizaciones()`, la función que usan todas las políticas.
+De aquí sale `mis_organizaciones()`, la función que usan todas las políticas. A un
+`cliente` no le devuelve nada: ver «Cuentas de cliente», Fase 06.
 
 ## `config_firma`
 Fila única. Datos de Summit-Sphere, módulos encendidos, plazos por defecto,
@@ -88,10 +92,11 @@ plantillas.
 | `plantillas` | jsonb | Configuración de los entregables imprimibles. **Lleva dentro la partición**: `{ tareas, verificacion, dev: { tareas, verificacion } }`. Es la única tabla que el RLS no puede partir —tiene una sola fila—, así que se separa por espacio de nombres desde `src/lib/auth/particion.ts` |
 | `plazos_default` | jsonb | Días por tipo de hallazgo |
 
-⚠️ **La lee cualquiera con sesión: ninguna contraseña va aquí.**
+⚠️ **La lee todo el personal activo de la firma** (no el `cliente`, desde `F06·B1`)**: ninguna contraseña va aquí.**
 
 ## `audit_logs`
-Inmutable. Sin UPDATE ni DELETE en RLS.
+Inmutable. Sin UPDATE ni DELETE en RLS, y no se puede vaciar con `TRUNCATE` ni
+ponerle un trigger desde la app [F06·B1].
 
 | Columna | Tipo |
 |---|---|
@@ -103,7 +108,19 @@ Inmutable. Sin UPDATE ni DELETE en RLS.
 | `contexto` | text |
 | `creado_en` | timestamptz |
 
-Trigger genérico `registrar_bitacora()`, enganchado a cada tabla de dominio.
+Trigger genérico `registrar_bitacora()`, enganchado a cada tabla de dominio. Desde `F06·B1`
+(`20261227140000_bitacora_completa.sql`) también a `mediciones`, al alcance, equipo y agenda de una auditoría, a
+`cambios_sgc_documentos` y a los catálogos `norma_clausulas` y `nom_requisitos`.
+
+- **En los dos catálogos, un UPDATE que no cambia nada no deja renglón:** el importador reescribe todas las
+  cláusulas cada vez.
+- **`registro_id` queda nulo en las tablas de llave compuesta** (no tienen `id`). La fila completa va en `antes`
+  y `despues`.
+- **Si un `UPDATE` cambia la `org_id`, deja dos renglones `UPDATE`:** en la empresa anterior, sólo `antes`; en la
+  nueva, sólo `despues`. `contexto` dice que salió o que entró, sin nombrar a la otra. Quien lea la bitácora
+  tiene que aceptar un `UPDATE` con uno de los dos vacío.
+- **Fuera, a propósito:** las respuestas, códigos, participantes y definiciones de los cuestionarios (anonimato);
+  `bitacora_proyecto` y `hallazgos_historial` (ya son bitácora); `notificaciones` y `preferencias_tablero`.
 
 ## `notificaciones`
 
@@ -148,7 +165,12 @@ es_socio()                -- boolean, STABLE
 registrar_bitacora()      -- trigger genérico de bitácora
 tocar_actualizado_en()    -- trigger, mantiene `actualizado_en`
 impedir_cambios_bitacora()-- trigger, rechaza UPDATE y DELETE en audit_logs
-proteger_rol_usuario()    -- trigger, sólo un socio cambia `rol` y `activo`
+impedir_vaciado()         -- trigger, rechaza TRUNCATE en audit_logs, los dos historiales y soportes_autorizados  [F06·B1]
+validar_misma_empresa()   -- trigger, lo apuntado es de la misma empresa que la fila  [F06·B1] (docs/08 §2)
+vigilar_mudanza()         -- trigger, lo apuntado no cambia de empresa si deja un enlace cruzado  [F06·B1]
+origen_en_otra_empresa()  -- interna: si el rechazo viene de una fila ya cruzada, para que el error lo diga  [F06·B1]
+proteger_rol_usuario()    -- trigger, sólo un socio cambia `rol` y `activo`; un cliente, tampoco su correo ni certificaciones
+soy_interno()             -- boolean, STABLE: cuenta activa y rol distinto de `cliente`  [F06·B1]
 crear_perfil_usuario()    -- trigger en auth.users → public.usuarios
 registrar_inicio_sesion() -- RPC, la llama /login
 ```
@@ -257,6 +279,8 @@ Línea de tiempo: visitas, entregas, cambios de etapa, acuerdos.
 
 ⚠️ Sin `DELETE` y sin trigger de bitácora: **ya es una bitácora**. Una entrada
 equivocada se corrige con otra entrada, y sólo su autor —o un socio— la edita.
+
+Si el proyecto cambia de empresa y de etapa a la vez, el título sólo nombra la etapa nueva [F06·B1].
 
 ## `tareas_etapa`
 El checklist de la metodología dentro de un proyecto [F01·B5].
@@ -532,7 +556,8 @@ nivel»*.
 `semestral` · `anual`), responsable.
 
 **`mediciones`**: indicador, periodo (`date`), valor `numeric`, comentario. El
-semáforo se calcula comparando contra la meta según el sentido.
+semáforo se calcula comparando contra la meta según el sentido. Corregir una medición guarda el valor anterior en
+`audit_logs` [F06·B1].
 
 ---
 
@@ -708,8 +733,8 @@ a `pendiente` **borra** `evaluado_en` y `evaluado_por`.
 
 **No es una tabla.** Vive en `config_firma.plantillas` (jsonb) bajo la llave
 `verificacion`, igual que la plantilla de tareas vive bajo `tareas`: es
-configuración de la firma, la lee cualquiera con sesión y sólo la escribe un
-socio. Una tabla para esto sería una tabla con una fila.
+configuración de la firma, la lee todo el personal activo —un `cliente` no— y sólo la
+escribe un socio. Una tabla para esto sería una tabla con una fila.
 
 ```jsonc
 {
@@ -834,6 +859,9 @@ una queja.
 `registrar_historial_hallazgo()` (`SECURITY DEFINER`); la RLS sólo tiene SELECT, y
 además la migración **revoca INSERT/UPDATE/DELETE a `service_role`** — que se
 salta el RLS. Ver docs/08 §2.
+
+⚠️ **Si el hallazgo cambia de empresa, sus renglones van sólo a la nueva y con `antes` nulo** [F06·B1]; el `motivo`
+sólo va si se escribió en ese mismo cambio. La salida queda en `audit_logs` de la anterior.
 
 ## RPC `generar_lista_verificacion(p_auditoria uuid) → int`
 Crea un `auditoria_items` por cada cláusula del alcance y devuelve cuántos creó.
@@ -993,6 +1021,11 @@ tipo y año), `tipo`, `fecha`, `contacto_id`, `cliente_nombre`, `descripcion`,
 `proceso_id`, `responsable_id`, `procede` (⚠️ **NULL = sin triar**),
 `hallazgo_id` · `cambio_sgc_id` · `plan_mejora_id`, `avance_pct`, `estado`,
 `cerrada_en`, `observaciones`.
+
+⚠️ **Las tres salidas, y `hallazgos.cambio_sgc_id`, son de la misma empresa** [F06·B1]: lo impone
+`validar_salidas_de_mejora()` al crear y al cambiar. Los demás enlaces entre tablas con `org_id` los cierra
+`validar_misma_empresa()` (docs/08 §2). Las filas viejas de todos las encuentra
+`supabase/pruebas/f06_b1/revisar_accion_origen.sql`.
 
 ⚠️ **Nada se enlaza mientras `procede` sea NULL**, y una queja improcedente **se
 registra y se cierra** (`P-SG-07` §1): es la prueba de que se atendió. Sólo se
@@ -1214,14 +1247,71 @@ especificar B3, con las cuatro preguntas abiertas de `docs/09` · `F03`.
 ## Cuentas de cliente
 
 ⚠️ **`portal_tokens` y `portal_organizacion()` no se crean** (26 dic 2026). El cliente
-entra con cuenta, sobre los usuarios y asignaciones que ya existen. Lo que hace falta
-guardar, y que se define en el encargo de `F06·B1`:
+entra con cuenta, sobre los usuarios y asignaciones que ya existen.
 
-- El **rol dentro de la empresa**: administrador, responsable del sistema o colaborador.
-- Si la empresa es **de consultoría** o **de plataforma**.
-- Las **autorizaciones de soporte**: quién la dio, a quién, desde cuándo y hasta cuándo.
+✅ **El rol dentro de la empresa** (`20261227120000_permisos_del_cliente.sql`):
+`usuarios_organizaciones.rol_cliente` y `contacto_id`, en la Fase 00.
 
-Los nombres de tablas y columnas se escriben aquí en el commit de su migración.
+**El cliente no lee tablas, lee estas funciones.** Sin parámetros: la empresa sale de la
+sesión. Quién ve cada una y sus reglas, en [`08_SEGURIDAD_Y_RLS.md`](08_SEGURIDAD_Y_RLS.md) §5.
+
+```sql
+cliente_mi_acceso()       -- empresa, rol_cliente, falta_segundo_factor
+cliente_avance()          -- por norma: total y conteo por estado de requisito
+cliente_hallazgos()       -- id, folio, tipo, descripcion, fecha_compromiso, abierto
+cliente_acciones()        -- id, folio, descripcion, estado, fecha_compromiso, avance_pct
+cliente_vencimientos()    -- id, nombre, sitio, vence_en, estado
+cliente_semaforo_nom()    -- por NOM: total y conteo por estado
+cliente_visitas()         -- id, titulo, tipo, fecha_inicio, fecha_fin
+cliente_documentos()      -- id, codigo, titulo, tipo, version, fechas
+cliente_informes()        -- auditoria_id, folio, titulo, fecha_emision
+cliente_dc3_pendientes()  -- curso, fecha, pendientes (un número)
+```
+
+### `soportes_autorizados`  [F06·B1]
+
+✅ `20261227130000_empresas_de_plataforma.sql`. Un permiso para que **una persona** de Summit lea
+el expediente de **una** empresa de plataforma durante 7 días. Reglas en `docs/08` §5.
+
+| Columna | Tipo | Nota |
+|---|---|---|
+| `id` | uuid PK | |
+| `org_id` | uuid FK, `on delete restrict` | |
+| `persona_id` | uuid FK → `usuarios` | Para quién es |
+| `persona_nombre`, `persona_correo` | text NOT NULL | Quién era al pedirlo. ⚠️ El correo es el **de acceso** (`auth.users`), no `usuarios.correo`, que cada quien edita. Los pone la base y nadie los cambia |
+| `motivo` | text NOT NULL | |
+| `estado` | text CHECK | `pendiente` · `autorizado` · `rechazado` · `revocado`. ⚠️ **No hay `vencido`**: está vigente si es `autorizado` **y** `vence_en > now()` |
+| `solicitado_por`, `solicitado_en` | uuid, timestamptz | |
+| `solicitante_nombre`, `solicitante_correo` | text NOT NULL | Lo mismo, de quien pide |
+| `respondido_por`, `respondido_en` | uuid, timestamptz | |
+| `vence_en` | timestamptz | Lo fija la base: 7 días desde que se autoriza |
+| `revocado_por`, `revocado_en` | uuid, timestamptz | `revocado_por` vacío: lo cerró una baja hecha con `service_role`. Un `revocado` sin `respondido_en` era una solicitud pendiente cuando la empresa se quedó sin administrador |
+
+⚠️ **Nadie la escribe directo, tampoco `service_role`**: sólo tiene `SELECT`. Se escribe con estas
+funciones, todas con la sesión de una persona:
+
+```sql
+soporte_solicitar(p_org, p_persona, p_motivo)     -- socio; devuelve el id
+cliente_soportes()                                -- administrador: nombre y correo guardados (persona y quien pide), motivo, estado y fechas
+cliente_responder_soporte(p_id, p_autoriza)       -- administrador; no autoriza si cambió el correo de acceso
+cliente_revocar_soporte(p_id)                     -- administrador; termina todos los vigentes de esa persona
+asignar_primer_administrador(p_org, p_cuenta)     -- socio, una sola vez por empresa
+```
+
+### `accesos_cortados`  [F06·B1]
+
+✅ `20261227160000_corte_al_convertir.sql`. Las cuentas `cliente` cuyos accesos dejaron
+de servir al pasar su empresa a plataforma. Reglas en `docs/08` §5.
+
+| Columna | Tipo | Nota |
+|---|---|---|
+| `usuario_id`, `org_id` | uuid FK, PK entre las dos | La cuenta y la empresa que se convirtió |
+| `cortado_en` | timestamptz NOT NULL | |
+| `cortado_por` | uuid FK → `usuarios` | Quién convirtió. Vacío: fue desde la consola SQL |
+
+⚠️ **Nadie la escribe directo, tampoco `service_role`**: borrar un renglón levantaría el corte. La llena el
+trigger de `organizaciones` al convertir. Mientras el renglón exista y la empresa sea de plataforma, la cuenta
+no lee, no abre sesión y no recibe contraseña. Levantarlo es de `F06·B2`.
 
 ## Finanzas y facturación  ⏸️ *pospuesta, 26 dic 2026*
 Se heredan de JDM Built con el dominio cambiado: `transacciones` (con
