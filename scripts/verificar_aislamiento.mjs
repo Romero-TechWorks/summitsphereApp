@@ -90,7 +90,7 @@ const ESCRIBE = {
   requisitos: 'cmb', riesgos: 'cmb', sesiones: 'cmb', sitio_areas: 'cmb', sitios: 'cm-', tareas_etapa: 'cmb', vencimientos: 'cmb',
   cuest_aplicaciones: 'cmb', cuest_participantes: '-mb',
   audit_logs: '---', cuest_codigos: '---', cuest_lectores_gr1: '---', cuest_respuestas: '---', hallazgos_historial: '---',
-  notificaciones: '-m-', soportes_autorizados: '---', usuarios_organizaciones: '---',
+  notificaciones: '-m-', accesos_cortados: '---', soportes_autorizados: '---', usuarios_organizaciones: '---',
 }
 // Sin `org_id`, a propósito. `catalogo`: por partición, lo escribe el socio.
 const SIN_ORG = {
@@ -103,7 +103,7 @@ const VISTAS = ['indice_busqueda_global']
 // Las que no se pueden mudar, y por qué. Si una empieza a poderse, o deja de poderse otra,
 // falla hasta revisarla.
 const NO_SE_MUDAN = {
-  cuest_codigos: 'nadie la escribe desde la API', cuest_participantes: 'ni `service_role` cambia su empresa', cuest_respuestas: 'su aplicación la ata a la empresa',
+  accesos_cortados: 'sólo la escribe el corte', cuest_codigos: 'nadie la escribe desde la API', cuest_participantes: 'ni `service_role` cambia su empresa', cuest_respuestas: 'su aplicación la ata a la empresa',
   hallazgos_historial: 'es inmutable', soportes_autorizados: 'sólo se escribe por sus funciones',
 }
 
@@ -467,29 +467,32 @@ async function atacaEnlace({ t, c, r: hacia }, nueva) {
     }
     ok(p, `${que} ${enlace} a otra empresa`, sirve, 'rechazo del enlace', r ? visto(r) : 'no hubo con qué intentarlo')
   }
-  const cuentas = (si) => ['service_role', ...(si ? ['consultor', 'auditor'] : [])]
+  const cuentas = (si) => ['service_role', ...(si ? ['consultor', 'auditor', 'socio'] : [])]
   for (const p of cuentas(crea === 'c')) if (nueva && !(t in NO_SE_MUDAN)) await prueba1(p, 'apuntar', ajenos.map((x) => () => ensayo('POST', t, p === 'service_role' ? E.SERVICIO : T[p], { ...nueva, [c]: x })))
-  if (!(t in NO_SE_MUDAN)) for (const p of cuentas(cambia === 'm' && t !== 'bitacora_proyecto')) {
+  if (!(t in NO_SE_MUDAN)) for (const p of cuentas(cambia === 'm')) {
+    if (t === 'bitacora_proyecto' && ['consultor', 'auditor'].includes(p)) continue   // esas notas no son suyas
     await prueba1(p, 'cambiar', filas.flatMap((f) => ajenos.slice(0, 3).map((x) => () => ensayo('PATCH', `${t}?${filtro(t, f)}`, p === 'service_role' ? E.SERVICIO : T[p], { [c]: x }))))
   }
 
   // El padre: uno que sin nada ligado sí se puede mudar. Se le cuelga una fila de A y ya no.
-  // Va por SQL, con la identidad de `consultor`: colgarla y mudarlo caben en una transacción.
+  // Va por SQL, con la identidad de cada quien: colgarla y mudarlo caben en una transacción.
   const m = await mudanzaPosible(hacia, 'A', 'B')
-  let sale = m.f ? 'ninguna fila de A se le pudo colgar' : m.motivo
-  if (m.f) for (const f of filas) {
-    if (t === hacia && f.id === m.f.id) continue
-    const pon = { ...COLGAR[enlace]?.(m.f), [c]: m.f.id }
-    // El historial no se corrige: se le agrega un renglón.
-    const cuelga = t === 'hallazgos_historial' ? `insert into public.${t} (org_id, hallazgo_id, campo) values ('${id('A')}', '${m.f.id}', 'tipo')`
-      : `update public.${t} set ${Object.entries(pon).map(([k, v]) => `${k} = ${lit(v)}`).join()} where ${tabla(t).pk.map((k) => `${k} = ${lit(f[k])}`).join(' and ')}`
-    const r = await bd.prueba(`begin; ${cuelga};
-      select prueba.ve('consultor', 'aal2', $ve$update public.${hacia} set ${Object.entries(m.cambio).map(([k, v]) => `${k} = ${lit(v)}`).join()} where id = '${m.f.id}' returning 'se mudó'$ve$); rollback`)
-    if (r.error) { sale = r.error; continue }
-    sale = r.t
-    break
+  for (const p of ['consultor', 'socio']) {
+    let sale = m.f ? 'ninguna fila de A se le pudo colgar' : m.motivo
+    if (m.f) for (const f of filas) {
+      if (t === hacia && f.id === m.f.id) continue
+      const pon = { ...COLGAR[enlace]?.(m.f), [c]: m.f.id }
+      // El historial no se corrige: se le agrega un renglón.
+      const cuelga = t === 'hallazgos_historial' ? `insert into public.${t} (org_id, hallazgo_id, campo) values ('${id('A')}', '${m.f.id}', 'tipo')`
+        : `update public.${t} set ${Object.entries(pon).map(([k, v]) => `${k} = ${lit(v)}`).join()} where ${tabla(t).pk.map((k) => `${k} = ${lit(f[k])}`).join(' and ')}`
+      const r = await bd.prueba(`begin; ${cuelga};
+        select prueba.ve('${p}', 'aal2', $ve$update public.${hacia} set ${Object.entries(m.cambio).map(([k, v]) => `${k} = ${lit(v)}`).join()} where id = '${m.f.id}' returning 'se mudó'$ve$); rollback`)
+      if (r.error) { sale = r.error; continue }
+      sale = r.t
+      break
+    }
+    ok(p, `mudar ${hacia} dejando ${enlace} en la empresa anterior`, CON_HIJOS.test(sale), 'rechazo por lo ligado', sale)
   }
-  ok('consultor', `mudar ${hacia} dejando ${enlace} en la empresa anterior`, CON_HIJOS.test(sale), 'rechazo por lo ligado', sale)
 }
 
 // Llevarse a `a`, que esa cuenta sí edita, filas de `de`, que sólo lee. Aquí el `WITH CHECK`
@@ -513,6 +516,76 @@ async function seLleva(p, tok, de, a) {
   })
 }
 async function llevarse() { await seLleva('mixto', T.mixto, 'B', 'A') }
+
+// Llevar mi nombre no abre una fila de otra empresa: ni el responsable, ni quien la capturó,
+// aprobó o evaluó ganan nada por serlo. `mixto` sólo lee B, y no tiene nada en P ni en D. Se
+// pone a su nombre cada columna de persona, una por una, en una transacción que se deshace.
+//
+// Las columnas salen del catálogo: las que apuntan a una cuenta, y los uuid que no apuntan a
+// nada (así está `audit_logs.usuario_id`). Fuera quedan sólo éstas, donde ser esa persona SÍ
+// da acceso, a propósito. Lo que abren se prueba en otra parte.
+const MI_NOMBRE_SI_ABRE = {
+  'cuest_lectores_gr1.usuario_id': 'es el permiso de lector', 'notificaciones.usuario_id': 'es su aviso', 'preferencias_tablero.usuario_id': 'es su preferencia',
+  'push_suscripciones.usuario_id': 'es su teléfono', 'soportes_autorizados.persona_id': 'es su soporte', 'usuarios.id': 'es ella misma', 'usuarios_organizaciones.usuario_id': 'es la asignación, la que da el acceso',
+}
+async function columnasDePersona() {
+  return (await bd.filas(`select c.relname t, a.attname c from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p') and (
+       exists (select 1 from pg_constraint k where k.contype = 'f' and k.conrelid = c.oid and a.attnum = any(k.conkey) and k.confrelid in ('public.usuarios'::regclass, 'auth.users'::regclass))
+       or (a.atttypid = 'uuid'::regtype and a.attname not in ('id', 'org_id') and not exists (select 1 from pg_constraint k where k.contype = 'f' and k.conrelid = c.oid and a.attnum = any(k.conkey))))
+     order by 1, 2`))
+}
+async function aMiNombre() {
+  const todas = await columnasDePersona()
+  ok('catálogo', 'hay columnas de persona que revisar', todas.length > 80, 'más de 80', String(todas.length))
+  igual('catálogo', 'las columnas de persona que sí dan acceso existen', Object.keys(MI_NOMBRE_SI_ABRE).filter((x) => !todas.some((y) => `${y.t}.${y.c}` === x)), [])
+  for (const { t, c } of todas) {
+    // La de soportes está vacía hasta su parte: ahí se prueba.
+    if (`${t}.${c}` in MI_NOMBRE_SI_ABRE || t === 'soportes_autorizados') continue
+    await conMiNombre(t, c)
+  }
+}
+async function conMiNombre(t, c, cuales = ['B', 'P', 'D']) {
+  const { mueve, org } = tabla(t), yo = lit(id('mixto'))
+  // [dónde, si `mixto` lo lee]. Un catálogo no es de una empresa: la suya y la otra partición.
+  const sitios = org || t === 'organizaciones' ? cuales.map((e) => [`${columnaOrg(t)} = ${lit(id(e))}`, e === 'B', e])
+    : SIN_ORG[t] === 'catalogo' ? [['not es_demo', true, 'su partición'], ['es_demo', false, 'la otra partición']] : [['true', true, 'la firma']]
+  for (const [donde, lee1, e] of sitios) {
+    const como = (q) => `select prueba.ve('mixto', 'aal2', $ve$${q}$ve$)`
+    const cuantas = (q) => como(`with x as (${q} returning 1) select count(*)::text from x`)
+    const mias = `${donde} and ${c} = ${yo}`
+    // Sin triggers sólo mientras se les pone el nombre: hay filas que no se dejan corregir.
+    const intenta = (solo) => dios.prueba(`begin; set local session_replication_role = replica;
+      update public.${t} set ${c} = ${yo} where ${donde}${solo ? ` and ctid = (select ctid from public.${t} where ${donde} limit 1)` : ''}; set local session_replication_role = origin;
+      select count(*) from public.${t} where ${mias};
+      ${como(`select count(*)::text from public.${t} where ${mias}`)};
+      ${cuantas(`update public.${t} set ${mueve} = ${mueve} where ${mias}`)};
+      ${cuantas(`delete from public.${t} where ${mias}`)}; rollback`)
+    let r = await intenta(false)
+    if (r.error) { await dios.prueba('rollback'); r = await intenta(true) }   // sólo una puede llevar su nombre
+    if (r.error) await dios.prueba('rollback')
+    const [hay, leidas, cambiadas, borradas] = r.t.split('\n')
+    if (!ok('siembra', `${t}.${c}: filas a nombre de mixto`, !r.error && +hay > 0, 'al menos 1', r.error ?? `${hay} en ${e}`)) continue
+    // Cero filas, o la tabla cerrada. Otro error diría que la fila sí se alcanzó.
+    const nada = (x) => x === '0' || /^42501 permission denied for table /.test(x)
+    ok('mixto', `leer ${t} por llevar su nombre en ${c}, ${lee1 ? 'donde sí lee' : 'donde no lee'}`, lee1 ? leidas === hay : nada(leidas), lee1 ? 'todas' : 'nada', `${leidas} de ${hay} en ${e}`)
+    ok('mixto', `modificar ${t} por llevar su nombre en ${c}`, nada(cambiadas), 'nada', `${cambiadas} de ${hay} en ${e}`)
+    ok('mixto', `borrar ${t} por llevar su nombre en ${c}`, nada(borradas), 'nada', `${borradas} de ${hay} en ${e}`)
+  }
+}
+
+// Una nota de la bitácora del proyecto la corrige quien la escribió, o el socio.
+async function notas() {
+  const patch = (p, e, op, x) => ensayo('PATCH', `bitacora_proyecto?org_id=eq.${id(e)}&creado_por=${op}.${id(p.split('·')[0])}`, T[p], x)
+  for (const [p, c] of Object.entries(CUENTAS)) for (const e of ['A', 'B']) {
+    const r = await patch(p, e, 'neq', { titulo: 'PISADA' }), puede = socio(c) && edita(c).includes(e)
+    ok(p, 'corregir la nota de otra persona', puede ? r.n > 0 : intacta(r), puede ? 'entra' : 'nada', `${visto(r)} de ${e}`)
+  }
+  let r = await patch('mixto', 'A', 'eq', { titulo: 'corregida' })
+  ok('mixto', 'corregir su propia nota', r.n > 0, 'entra', visto(r))
+  r = await patch('mixto', 'A', 'eq', { creado_por: id('auditor') })
+  ok('mixto', 'poner su nota a nombre de otra persona', rechazo(r, RLS), '42501', visto(r))
+}
 
 async function escribir() {
   const antes = await huella()
@@ -542,6 +615,9 @@ async function escribir() {
     r = await ensayo('DELETE', `documentos?id=eq.${id(`${e}:doc:borrador`)}`, T[p])
     const d = edita(c).includes(e)
     ok(p, 'borrar un documento en borrador', d ? r.n === 1 : intacta(r), d ? '1' : 'nada', `${visto(r)} de ${e}`)
+    // Con una versión aprobada u obsoleta, nadie: se iría en cascada.
+    r = await ensayo('DELETE', `documentos?id=in.(${id(`${e}:doc:vigente`)},${id(`${e}:doc:obsoleto`)})`, T[p])
+    ok(p, 'borrar un documento con versión aprobada', intacta(r), 'nada', `${visto(r)} de ${e}`)
   }
 
   // B · Mudar una fila propia a una empresa ajena. Lo frena el `WITH CHECK`.
@@ -632,20 +708,26 @@ async function escribir() {
   }
 
   // F · `service_role` se salta el RLS: lo suyo lo frenan los permisos.
-  for (const [t, ms] of [['audit_logs', ['PATCH', 'DELETE']], ['hallazgos', ['DELETE']], ['auditorias', ['DELETE']], ['hallazgos_historial', ['PATCH', 'DELETE', 'POST']], ['soportes_autorizados', ['PATCH', 'DELETE', 'POST']]]) for (const m of ms) {
+  for (const [t, ms] of [['audit_logs', ['PATCH', 'DELETE']], ['hallazgos', ['DELETE']], ['auditorias', ['DELETE']], ['hallazgos_historial', ['PATCH', 'DELETE', 'POST']], ['soportes_autorizados', ['PATCH', 'DELETE', 'POST']], ['accesos_cortados', ['PATCH', 'DELETE', 'POST']]]) for (const m of ms) {
     const r = await ensayo(m, m === 'POST' ? t : `${t}?org_id=not.is.null`, E.SERVICIO, m === 'DELETE' ? undefined : { org_id: id('A') })
     ok('service_role', `${m} en ${t}`, denegado(r), '42501', visto(r))
   }
+
+  // G · Lo que lleva el nombre de alguien.
+  await aMiNombre()
+  await notas()
   igual('todas', 'ningún ensayo dejó nada escrito', distintas(antes, await huella()), [])
 }
 
 // ═══ Forma: lo que TODA migración posterior tiene que conservar ═════════════
-// `correr.sh` prueba la cadena de T33 a T36 y se queda ahí. Aquí ya entraron todas.
+// `correr.sh` prueba la cadena de T33 a T37 y se queda ahí. Aquí ya entraron todas.
 async function forma() {
   const lista = async (que, q, debe = []) => igual('catálogo', que, (await bd.filas(q)).map((f) => f.v), debe)
   const publica = `relnamespace = 'public'::regnamespace`
   await lista('tablas sin RLS', `select relname v from pg_class where ${publica} and relkind in ('r','p') and not relrowsecurity`)
   await lista('políticas que dejan pasar a todos', `select tablename || '.' || policyname v from pg_policies where schemaname in ('public','storage') and (qual = 'true' or with_check = 'true')`)
+  // Sin políticas en `buckets`, sólo la llave de servicio ve, crea o hace pública una cubeta.
+  await lista('tablas de Storage con políticas', `select distinct tablename v from pg_policies where schemaname = 'storage'`, ['objects'])
   // `mis_organizaciones()` es para leer: incluye a quien sólo lee y al soporte.
   await lista('políticas que escriben y se apoyan en mis_organizaciones()', `select tablename || '.' || policyname v from pg_policies where schemaname in ('public','storage') and cmd <> 'SELECT' and concat(qual, with_check) ~ 'mis_organizaciones'`)
   await lista('funciones definer sin search_path fijo', `select proname v from pg_proc where pronamespace = 'public'::regnamespace and prosecdef and not coalesce(array_to_string(proconfig, ',') ~ 'search_path', false)`)
@@ -674,14 +756,14 @@ async function forma() {
 // ═══ 4 · Funciones ══════════════════════════════════════════════════════════
 // Quién la puede llamar: a = anon, s = con sesión, v = service_role. `''` = nadie.
 const FUNCIONES = {
-  acceso_de_cliente: '', hallazgos_para_cliente: '', empresa_que_administro: '', es_conexion_directa: '', origen_en_otra_empresa: '',
+  acceso_cortado: '', acceso_de_cliente: '', hallazgos_para_cliente: '', empresa_que_administro: '', es_conexion_directa: '', origen_en_otra_empresa: '',
   tengo_soporte: '', tiene_administrador_activo: '', tiene_segundo_factor: '',
   armar_resumen_diario: 'v', correr_avisos_programados: 'v', cuest_enviar: 'v', quiere_aviso: 'v',
   cliente_mi_acceso: 's', cliente_avance: 's', cliente_hallazgos: 's', cliente_acciones: 's', cliente_vencimientos: 's', cliente_semaforo_nom: 's',
   cliente_visitas: 's', cliente_documentos: 's', cliente_informes: 's', cliente_dc3_pendientes: 's',
   cliente_soportes: 's', cliente_responder_soporte: 's', cliente_revocar_soporte: 's', asignar_primer_administrador: 's', soporte_solicitar: 's',
   aviso_permitido: 'sv', buscar_global: 'sv', cuest_avance: 'sv', cuest_bitacora_visible: 'sv', cuest_catalogos_validos: 'sv', cuest_hash_credencial: 'sv',
-  cuest_organizaciones: 'sv', cuest_respuestas_gr3: 'sv', cuest_soy_lector_gr1: 'sv', mi_cuenta_activa: 'sv', organizaciones_de_storage: 'sv', soy_interno: 'sv',
+  cuest_organizaciones: 'sv', cuest_respuestas_gr3: 'sv', cuest_soy_lector_gr1: 'sv', mi_acceso_cortado: 'sv', mi_cuenta_activa: 'sv', organizaciones_de_storage: 'sv', soy_interno: 'sv',
   dias_por_vencer: 'asv', es_socio: 'asv', generar_lista_verificacion: 'asv', generar_obligaciones_de_nom: 'asv', meses_de_programa_validos: 'asv',
   mis_organizaciones: 'asv', org_de_la_ruta: 'asv', puedo_borrar_documento: 'asv', puedo_borrar_org: 'asv', puedo_borrar_proyecto: 'asv',
   puedo_editar_org: 'asv', registrar_inicio_sesion: 'asv', soy_dev: 'asv', texto_busqueda: 'asv',
@@ -736,7 +818,7 @@ async function funcionesDe(p, c, tok) {
   igual(p, 'organizaciones_de_storage()', await orgs('organizaciones_de_storage'), consultoria)
   igual(p, 'cuest_organizaciones()', await orgs('cuest_organizaciones'), consultoria)
   const si = async (f, x, debe) => { const r = await rpc(f, tok, x); ok(p, `${f}()`, r.j === debe, debe, `${visto(r)}${x.p_org ? ` en ${NOMBRE[x.p_org]}` : ''}`) }
-  await si('soy_interno', {}, interno(c)); await si('es_socio', {}, socio(c)); await si('mi_cuenta_activa', {}, !c.baja); await si('soy_dev', {}, !!c.dev && !c.baja)
+  await si('soy_interno', {}, interno(c)); await si('es_socio', {}, socio(c)); await si('mi_cuenta_activa', {}, !c.baja); await si('mi_acceso_cortado', {}, false); await si('soy_dev', {}, !!c.dev && !c.baja)
   for (const e of [...EMPRESAS, 'Q', 'W', 'Z']) {
     const o = id(e), suya = edita(c).includes(e), plat = PLATAFORMA.includes(e)
     await si('puedo_editar_org', { p_org: o }, suya)
@@ -777,7 +859,7 @@ async function funciones() {
   igual('catálogo', 'ninguna función tiene dos versiones con el mismo nombre', cat.map((x) => x.f).filter((f, i, l) => l.indexOf(f) !== i), [])
   igual('catálogo', 'las consultas del cliente no reciben parámetros', cat.filter((x) => x.f.startsWith('cliente_') && x.n && !['cliente_responder_soporte', 'cliente_revocar_soporte'].includes(x.f)).map((x) => x.f), [])
 
-  const ejemplo = { hallazgos_para_cliente: { p_org: id('A') }, tengo_soporte: { p_org: id('P') }, tiene_administrador_activo: { p_org: id('P') }, tiene_segundo_factor: { p_persona: id('socio'), p_hasta: '2099-01-01' },
+  const ejemplo = { acceso_cortado: { p_usuario: id('socio') }, hallazgos_para_cliente: { p_org: id('A') }, tengo_soporte: { p_org: id('P') }, tiene_administrador_activo: { p_org: id('P') }, tiene_segundo_factor: { p_persona: id('socio'), p_hasta: '2099-01-01' },
     origen_en_otra_empresa: { p_tabla: 'sitios', p_antes: {}, p_despues: {} }, quiere_aviso: { p_usuario: id('socio'), p_categoria: 'x' },
     asignar_primer_administrador: { p_org: id('P'), p_cuenta: id('nuevo') }, aviso_permitido: { p_org: id('A'), p_escribir: false }, buscar_global: { p_consulta: 'x' },
     cliente_responder_soporte: { p_id: id('x'), p_autoriza: true }, cliente_revocar_soporte: { p_id: id('x') }, cuest_avance: { p_aplicacion: id('A:gr3') },
@@ -860,6 +942,25 @@ async function atacaArchivos(p, tok, b, e, propia) {
   }
   ok(p, `${b}: los archivos de otra empresa quedan igual`, antes === await huellaArchivos(e), 'idénticos', `cambió ${e}`)
 }
+// Una cubeta pública se lee sin sesión: ninguna cuenta las ve, las crea ni las cambia.
+async function atacaCubetas() {
+  const sello = () => dios.sql(`select string_agg(b::text, '|' order by id) from storage.buckets b`)
+  const NO_HAY = /^Bucket not found$/
+  let antes = await sello()
+  for (const p of Object.keys(CUENTAS)) {
+    const S = (m, u, x) => pide('STORAGE', m, `/bucket${u}`, T[p], x), v = (que, si, r) => ok(p, `${que} cubetas`, si, 'nada', `${r.s} ${r.t}`)
+    let r = await S('GET', ''); v('listar', r.s === 200 && Array.isArray(r.j) && r.n === 0, r)
+    r = await S('POST', '', { id: `x-${p.replace(/\W/g, '-')}`, name: `x-${p.replace(/\W/g, '-')}`, public: true }); v('crear', rechazo(r, RLS), r)
+    for (const b of Object.keys(CUBETAS)) {
+      r = await S('GET', `/${b}`); v('ver', rechazo(r, NO_HAY), r)
+      r = await S('PUT', `/${b}`, { public: true }); v('hacer públicas las', rechazo(r, NO_HAY), r)
+    }
+    const igualitas = antes === await sello()
+    ok(p, 'las cubetas quedan igual', igualitas, 'idénticas', 'cambiaron')
+    // Vuelven a ser privadas, y la cuenta que sigue se juzga sola.
+    if (!igualitas) { await dios.sql('update storage.buckets set public = false where public'); antes = await sello() }
+  }
+}
 async function storage() {
   const cubetas = await dios.filas('select id, public from storage.buckets')
   igual('catálogo', 'las cubetas son las declaradas', cubetas.map((x) => x.id), Object.keys(CUBETAS))
@@ -868,6 +969,7 @@ async function storage() {
     const r = await pide('STORAGE', 'POST', `/object/${b}/${real(b, e)}`, E.SERVICIO, Buffer.from(`%PDF-1.4 SECRETO DE ${e}`), { 'content-type': tipo })
     if (r.s !== 200) throw new Error(`no sube el archivo de prueba: ${r.s} ${r.t.slice(0, 120)}`)
   }
+  await atacaCubetas()
   // Una cuenta tras otra dentro de cada empresa: la huella no debe ver lo de al lado.
   await enParalelo(EMPRESAS.flatMap((e) => Object.keys(CUBETAS).map((b) => [e, b])), async ([e, b]) => {
     for (const [p, c] of Object.entries(CUENTAS)) {
@@ -883,7 +985,7 @@ async function storage() {
     const n = `${id('A')}/2026/de-${p}.${ext}`, h = { 'content-type': tipo }
     let r = await pide('STORAGE', 'POST', `/object/${b}/${n}`, T[p], Buffer.from('%PDF-1.4 uno'), h)
     ok(p, `subir en ${b} de su empresa`, r.s === 200 && await existe(b, n), 'entra', `${r.s} ${r.t}`)
-    r = await pide('STORAGE', 'PUT', `/object/${b}/${n}`, T[p], Buffer.from('%PDF-1.4 dos'), h)
+    r = await pide('STORAGE', 'POST', `/object/${b}/${n}`, T[p], Buffer.from('%PDF-1.4 dos'), { ...h, 'x-upsert': 'true' })
     ok(p, `reemplazar en ${b} de su empresa`, (r.s === 200) === (b === 'documentos'), b === 'documentos' ? 'entra' : 'rechazo', `${r.s} ${r.t}`)
     await pide('STORAGE', 'DELETE', `/object/${b}/${n}`, T[p])
     ok(p, `borrar en ${b} de su empresa`, await existe(b, n) === (p !== 'socio'), p === 'socio' ? 'se borra' : 'sigue', 'al revés')
@@ -915,6 +1017,13 @@ async function ascenso() {
     ok(p, 'cambiar el nombre de otra persona', esSocio ? r.n === 1 : intacta(r), esSocio ? 'entra' : 'rechazo', visto(r))
     r = await ensayo('POST', 'usuarios', T[p], { id: id('x'), nombre: 'x', correo: 'x@prueba.local' }, 'return=minimal')
     ok(p, 'crear una fila de persona', denegado(r), '42501', visto(r))
+
+    // De qué lado de la partición vive una empresa no lo cambia nadie. A quien la edita lo
+    // frena el trigger; a los demás, no alcanzarla.
+    for (const e of EMPRESAS) {
+      r = await ensayo('PATCH', `organizaciones?id=eq.${id(e)}`, T[p], { es_demo: e !== 'D' })
+      ok(p, 'cambiar de partición una empresa', edita(c).includes(e) ? rechazo(r, /^La partición de una fila no se cambia/) : intacta(r), 'rechazo', `${visto(r)} de ${e}`)
+    }
 
     // Dar de alta una empresa: sólo un socio.
     r = await ensayo('POST', 'organizaciones', T[p], { razon_social: 'Intrusa' }, 'return=minimal')
@@ -987,13 +1096,29 @@ async function ascenso() {
 // ═══ 7 · Bitácora ═══════════════════════════════════════════════════════════
 let CORTE = 0, SELLO = ''
 const selloBitacora = () => bd.sql(`select concat(count(*), md5(string_agg(concat(x.xmin, x::text), '|' order by id))) from public.audit_logs x where id <= ${CORTE}`)
+// Quién hace el cambio también cuenta: un socio, quien no lo es y la llave de servicio.
 async function dejaRastro(t, e) {
-  const r = await bd.prueba(`begin; select prueba.rastro('public.${t}', '${id(e)}', array[${(NO_SE_BORRAN[t] ?? []).map(lit).join()}]::text[]); rollback`)
-  const x = r.error ? null : JSON.parse(r.t)
-  if (!ok('siembra', `${t}: hay con qué probar el alta, el cambio y la baja`, !!x && !x.motivo, 'sí', r.error ?? x?.motivo)) return
-  for (const [op, que] of [['INSERT', 'el alta'], ['UPDATE', 'el cambio'], ['DELETE', 'la baja']]) {
-    const mal = x.mal.filter((y) => y.startsWith(que))
-    ok('todas', `bitácora de ${t}: ${que}`, x.bien[op] > 0 && !mal.length, 'un renglón, con autor, empresa, antes y después', mal[0] ?? 'no se pudo probar')
+  for (const quien of ['socio', 'consultor', 'service_role']) {
+    const r = await bd.prueba(`begin; select prueba.rastro('public.${t}', '${id(e)}', array[${(NO_SE_BORRAN[t] ?? []).map(lit).join()}]::text[], '${quien}'); rollback`)
+    const x = r.error ? null : JSON.parse(r.t)
+    if (!ok('siembra', `${t}: hay con qué probar el alta, el cambio y la baja`, !!x && !x.motivo, 'sí', `${r.error ?? x?.motivo} · ${quien}`)) continue
+    for (const [op, que] of [['INSERT', 'el alta'], ['UPDATE', 'el cambio'], ['DELETE', 'la baja']]) {
+      const mal = x.mal.filter((y) => y.startsWith(que))
+      ok(quien, `bitácora de ${t}: ${que}`, x.bien[op] > 0 && !mal.length, 'un renglón, con autor, empresa, antes y después', mal[0] ?? 'no se pudo probar')
+    }
+  }
+}
+// Lo que el historial de un hallazgo vigila, y un cambio que lo toca todo.
+const HISTORIAL = {
+  aceptada: 'true', auditoria_id: lit(id('A:aud:sin')), causa_raiz: `'x'`, clausula_id: lit(id('real:clausula:2')), descripcion: `'x'`, estado: `'anulado'`, evidencia_objetiva: `'x'`,
+  fecha_compromiso: `'2027-02-03'`, fuente_detalle: `'x'`, fuente_nc: `'auditoria_externa'`, motivo_anulacion: `'x'`, nc_origen_id: lit(id('A:h:emitido')), requisito_incumplido: `'x'`,
+  responsable_contacto_id: lit(id('A:contacto')), tipo: `'nc_mayor'`,
+}
+async function dejaHistorial() {
+  const cambio = Object.entries(HISTORIAL).map(([k, v]) => `${k} = ${v}`).join()
+  for (const p of ['consultor', 'auditor', 'socio', 'service_role']) {
+    const r = await bd.prueba(`begin; select prueba.historial('${p}', ${lit(cambio)}); rollback`)
+    igual(p, 'cambiar un hallazgo deja un renglón por campo en hallazgos_historial', r.error ?? (r.t ? r.t.split(', ') : []), Object.keys(HISTORIAL))
   }
 }
 async function bitacora() {
@@ -1038,14 +1163,20 @@ async function bitacora() {
       and not exists (select 1 from pg_trigger g join pg_proc p on p.oid = g.tgfoid where g.tgrelid = c.oid and p.proname in ('registrar_bitacora','cuest_bitacora_lectores'))`)).map((x) => x.t), SIN_BITACORA)
   // La de soportes, en la parte del soporte: antes no hay ninguno.
   for (const t of tablas.filter((x) => !SIN_BITACORA.includes(x) && x !== 'soportes_autorizados')) await dejaRastro(t, 'A')
-  // Control: también por la API, con la sesión de quien lo hace.
-  const m = await bd.sql('select max(id) from public.audit_logs'), f = id('bitacora:riesgo')
-  await rest('POST', 'riesgos', T.auditor, { id: f, org_id: id('A'), descripcion: 'uno' })
-  await rest('PATCH', `riesgos?id=eq.${f}`, T.auditor, { descripcion: 'dos' })
-  await rest('DELETE', `riesgos?id=eq.${f}`, T.auditor)
-  await rpc('registrar_inicio_sesion', T.auditor)
-  igual('auditor', 'su trabajo queda anotado', (await bd.filas(`select tabla, operacion, usuario_id, org_id from public.audit_logs where id > ${m} order by id`)).map((x) => `${x.tabla} ${x.operacion} ${x.usuario_id === id('auditor') ? 'auditor' : '?'} ${NOMBRE[x.org_id] ?? '-'}`),
-    ['riesgos INSERT auditor A', 'riesgos UPDATE auditor A', 'riesgos DELETE auditor A', 'auth inicio_sesion auditor -'])
+  await dejaHistorial()
+  // Control: también por la API, con la sesión de quien lo hace, o sin ninguna.
+  let m = 0
+  for (const p of ['service_role', 'consultor', 'auditor']) {
+    const tok = p === 'service_role' ? E.SERVICIO : T[p], f = id('bitacora:riesgo')
+    m = await bd.sql('select max(id) from public.audit_logs')
+    await rest('POST', 'riesgos', tok, { id: f, org_id: id('A'), descripcion: 'uno' })
+    await rest('PATCH', `riesgos?id=eq.${f}`, tok, { descripcion: 'dos' })
+    await rest('DELETE', `riesgos?id=eq.${f}`, tok)
+    if (p === 'auditor') await rpc('registrar_inicio_sesion', tok)
+    const autor = (u) => (u === null ? 'service_role' : u === id(p) ? p : '?')
+    igual(p, 'su trabajo queda anotado', (await bd.filas(`select tabla, operacion, usuario_id, org_id from public.audit_logs where id > ${m} order by id`)).map((x) => `${x.tabla} ${x.operacion} ${autor(x.usuario_id)} ${NOMBRE[x.org_id] ?? '-'}`),
+      [...['INSERT', 'UPDATE', 'DELETE'].map((o) => `riesgos ${o} ${p} A`), ...(p === 'auditor' ? ['auth inicio_sesion auditor -'] : [])])
+  }
   for (const [p, c] of Object.entries(CUENTAS)) {
     const r = await rest('GET', `audit_logs?select=id&id=gt.${m}`, T[p])
     ok(p, 'leer lo que se acaba de anotar en A', r.n === (lee(c).includes('A') ? 3 : 0) + (socio(c) && !c.dev ? 1 : 0), 'sólo si ve A', visto(r))
@@ -1115,6 +1246,7 @@ async function soporte() {
   ok('siembra', 'soportes_autorizados tiene filas', +await bd.sql(`select count(*) from public.soportes_autorizados where org_id = '${P}'`) > 0, 'al menos 1', '0')
 
   await dejaRastro('soportes_autorizados', 'P')
+  for (const { t, c } of await columnasDePersona()) if (t === 'soportes_autorizados' && !(`${t}.${c}` in MI_NOMBRE_SI_ABRE)) await conMiNombre(t, c, ['P'])
   // El plazo y quién es quedan fijos, y el correo que ve el administrador es el de acceso.
   for (const x of ["vence_en = now() + interval '1 year'", "persona_correo = 'x'", "persona_nombre = 'x'", "solicitante_correo = 'x'"]) {
     const z = await bd.prueba(`begin; update public.soportes_autorizados set ${x} where id = '${s1}'; rollback`)
@@ -1322,6 +1454,8 @@ async function carreras() {
   }
   igual('socio y socio_2', 'asignar a alguien en una empresa que ya se convirtió', tarde, 0)
   igual('socio', 'convertir mientras otro asigna: se convierten todas', convertidas, VUELTAS)
+  igual('socio y socio_2', 'convertir mientras otro asigna: gente del cliente que se quedó sin corte', await bd.sql(`select count(*) from public.usuarios_organizaciones uo join public.usuarios u on u.id = uo.usuario_id
+    where u.rol = 'cliente' and uo.org_id in (${rango(VUELTAS).map((i) => lit(id(`carrera:org:${i}`))).join()}) and not public.acceso_cortado(u.id)`), 0)
 
   // C · Dar de baja (o pasar a cliente) mientras el administrador autoriza el soporte.
   await dios.sql(`delete from auth.mfa_factors where user_id = '${id('sin_asignar')}'`)
@@ -1379,11 +1513,313 @@ async function carreras() {
     `select prueba.ve('socio', 'aal2', format('select soporte_solicitar(%L, %L, %L)::text', '${id('P')}', '${id('consultor_p')}', 'x'))`, /no tiene un administrador activo/)
 }
 
+// ═══ 11 · Convertir corta los accesos anteriores ════════════════════════════
+// Con cuentas de verdad: todo lo que se puede preparar antes se prepara, se convierte la
+// empresa, y nada sirve. La conversión de antes de esta migración (P y Q) no lo prueba.
+const AUTH = async (m, ruta, tok, x) => {
+  const r = await fetch(E.AUTH + ruta, { method: m, redirect: 'manual', signal: AbortSignal.timeout(60000), headers: { apikey: E.ANON, authorization: `Bearer ${tok ?? E.ANON}`, 'content-type': 'application/json' }, body: x && JSON.stringify(x) })
+  const t = await r.text()
+  let j = null
+  try { j = JSON.parse(t) } catch { j = null }
+  return { s: r.status, t, j, h: r.headers }
+}
+const teclea = (correo, clave = E.CLAVE) => AUTH('POST', '/token?grant_type=password', null, { email: `${correo}@prueba.local`, password: clave })
+const conSesion = (r) => /access_token/.test(r.t + (r.h.get('location') ?? ''))
+async function cuentaNueva(nombre) {
+  const r = await AUTH('POST', '/admin/users', E.SERVICIO, { email: `${nombre}@prueba.local`, password: E.CLAVE, email_confirm: true, user_metadata: { nombre } })
+  if (!r.j?.id) throw new Error(`no se creó ${nombre}: ${r.s} ${r.t}`)
+  return r.j.id
+}
+async function empresaCon(clave, gente) {
+  const o = id(`corte:${clave}`)
+  const pon = async (t, x) => { const r = await rest('POST', t, T.socio, x, 'return=minimal'); if (r.s >= 300) throw new Error(`${t}: ${visto(r)}`) }
+  await pon('organizaciones', { id: o, razon_social: `Corte ${clave}` })
+  const u = {}
+  for (const [n, rol] of Object.entries(gente)) { u[n] = await cuentaNueva(`corte_${clave}_${n}`); await pon('usuarios_organizaciones', { usuario_id: u[n], org_id: o, rol_cliente: rol }) }
+  return { o, u }
+}
+const convierte = (o) => rest('PATCH', `organizaciones?id=eq.${o}`, T.socio, { tipo_servicio: 'plataforma' }, 'return=representation')
+const PROPIAS = ['usuarios', 'notificaciones', 'preferencias_tablero', 'push_suscripciones']
+async function corte() {
+  const colgado = ['flow_state', 'mfa_factors', 'one_time_tokens', 'refresh_tokens', 'sessions']
+  const deAuth = (cond) => dios.sql(`select md5(concat(${['users', 'identities', ...colgado].map((t) => `(select string_agg(x::text, '|' order by x::text) from auth.${t} x where ${t === 'users' ? 'id' : 'user_id'}::text ${cond})`).join()}))`)
+  const { o, u } = await empresaCon('uno', { administrador: 'administrador', responsable: 'responsable', colaborador: 'colaborador', baja: 'responsable', sin_rol: null })
+  const antes = {}
+  for (const n of Object.keys(u)) {
+    const c = `corte_uno_${n}`, s = (await teclea(c)).j, a = antes[n] = { viejo: s.access_token }
+    const f = (await AUTH('POST', '/factors', a.viejo, { factor_type: 'totp', friendly_name: 'plantado' })).j
+    const reto = (await AUTH('POST', `/factors/${f.id}/challenge`, a.viejo, {})).j
+    const dos = (await AUTH('POST', `/factors/${f.id}/verify`, a.viejo, { challenge_id: reto.id, code: totp(f.totp.secret) })).j
+    Object.assign(a, { factor: f.id, token: dos.access_token, renueva: dos.refresh_token, ligas: {} })
+    await AUTH('PUT', '/user', a.token, { email: `${c}_otro@prueba.local` })
+    for (const type of ['recovery', 'magiclink']) a.ligas[type] = (await AUTH('POST', '/admin/generate_link', E.SERVICIO, { type, email: `${c}@prueba.local` })).j.hashed_token
+    await rest('POST', 'preferencias_tablero', a.token, { usuario_id: u[n] }, 'return=minimal')
+    await rest('POST', 'push_suscripciones', a.token, { usuario_id: u[n], endpoint: `https://push.prueba.local/${c}`, p256dh: 'x', auth: 'x' }, 'return=minimal')
+  }
+  await bd.sql(`insert into public.notificaciones (usuario_id, org_id, categoria, titulo, clave_evento) select x, prueba.id('A'), 'accion_por_vencer', 'x', 'corte' from unnest(array[${Object.values(u).map(lit).join()}]::uuid[]) x`)
+  // Control: todo eso servía. Sin esto, lo de abajo no probaría nada.
+  const propias = async (tok) => (await Promise.all(PROPIAS.map(async (t) => [t, (await rest('GET', `${t}?select=*`, tok)).n]))).filter((x) => x[1]).map((x) => x[0])
+  for (const [n, a] of Object.entries(antes)) {
+    ok(n, 'control: antes de convertir lee', (await rpc('cliente_mi_acceso', a.token)).n === (n === 'sin_rol' ? 0 : 1), 'su empresa', 'no lee')
+    igual(n, 'control: antes de convertir lee lo suyo', await propias(a.token), PROPIAS)
+    ok(n, 'control: tenía ligas pendientes', !!a.ligas.recovery && !!a.ligas.magiclink, 'sí', 'no')
+  }
+  const gen = (await AUTH('POST', '/admin/generate_link', E.SERVICIO, { type: 'recovery', email: 'cli_suelta@prueba.local' })).j.hashed_token
+  ok('cli_suelta', 'control: una liga sin corte sí abre', conSesion(await AUTH('POST', '/verify', null, { type: 'recovery', token_hash: gen })), 'abre', 'no abre')
+  const r0 = await rest('PATCH', `usuarios?id=eq.${u.baja}`, T.socio, { activo: false }, 'return=representation')
+  if (r0.n !== 1) throw new Error(`no se dio de baja: ${visto(r0)}`)
+
+  // Si algo falla a media conversión, no queda nada a medias.
+  const suyos = `in (${Object.values(u).map(lit).join()})`, ajenos = `not ${suyos}`
+  let huellas = await deAuth(suyos)
+  const falla = await dios.prueba(`begin; revoke delete on auth.sessions from postgres; set local role postgres; update public.organizaciones set tipo_servicio = 'plataforma' where id = '${o}'`)
+  await dios.prueba('rollback')
+  ok('postgres', 'convertir cuando no se puede cortar', /permission denied for table sessions/.test(falla.error ?? '') && huellas === await deAuth(suyos) && await bd.sql(`select tipo_servicio from public.organizaciones where id = '${o}'`) === 'consultoria', 'falla entera', falla.error ?? 'se convirtió')
+
+  huellas = await deAuth(ajenos)
+  const desde = +await bd.sql('select max(id) from public.audit_logs')
+  let r = await convierte(o)
+  if (!ok('socio', 'convertir la empresa', r.n === 1, 'entra', visto(r))) return
+  ok('todas', 'el corte no toca a nadie más', huellas === await deAuth(ajenos), 'idénticas', 'cambió otra cuenta')
+  for (const t of colgado) igual('base', `lo que queda en auth.${t} de la gente de la empresa`, await dios.sql(`select count(*) from auth.${t} where user_id::text ${suyos}`), 0)
+  igual('base', 'contraseñas, teléfonos y códigos que quedan en sus cuentas', await dios.sql(`select count(*) from auth.users where id::text ${suyos} and concat(encrypted_password, phone, recovery_token, confirmation_token, reauthentication_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token) <> ''`), 0)
+  const rastro = await bd.filas(`select operacion o, usuario_id q, org_id e, contexto c, despues d from public.audit_logs where id > ${desde} and tabla = 'accesos_cortados'`)
+  igual('bitácora', 'el corte deja un renglón por cuenta', rastro.filter((x) => x.o === 'INSERT' && x.q === id('socio') && x.e === o && /^Corte de accesos/.test(x.c)).map((x) => x.d.usuario_id), Object.values(u))
+  igual('bitácora', 'el renglón del corte no lleva nada secreto', [...new Set(rastro.flatMap((x) => Object.keys(x.d)))], ['usuario_id', 'org_id', 'cortado_en', 'cortado_por'])
+  igual('bitácora', 'lo que sigue ya no lleva el motivo del corte', await bd.sql(`select count(*) from public.audit_logs where id > ${desde} and tabla <> 'accesos_cortados' and contexto is not null`), 0)
+
+  const nadaSirve = async (n, a, c) => {
+    for (const [que, x] of [['la contraseña de antes', await teclea(c)], ['renovar la sesión de antes', await AUTH('POST', '/token?grant_type=refresh_token', null, { refresh_token: a.renueva })],
+      ['el factor de antes', await AUTH('POST', `/factors/${a.factor}/challenge`, a.token, {})], ['registrar otro factor con la sesión de antes', await AUTH('POST', '/factors', a.token, { factor_type: 'totp', friendly_name: 'z' })],
+      ['cambiar la contraseña con la sesión de antes', await AUTH('PUT', '/user', a.token, { password: `${E.CLAVE}Z` })],
+      ...await Promise.all(Object.entries(a.ligas).map(async ([type, token_hash]) => [`la liga de antes (${type})`, await AUTH('POST', '/verify', null, { type, token_hash })]))]) ok(n, `usar ${que}`, x.s >= 400 && !conSesion(x), 'rechazo', `${x.s} ${x.t}`)
+    for (const tok of [a.token, a.viejo]) {
+      for (const f of ['cliente_mi_acceso', ...Object.keys(CLIENTE), 'cliente_soportes']) { const x = await rpc(f, tok); ok(n, `leer ${f}() con un token de antes`, x.s === 200 && x.n === 0, 'nada', visto(x)) }
+      igual(n, 'leer lo suyo con un token de antes', await propias(tok), [])
+      const x = await ensayo('PATCH', `usuarios?id=eq.${u[n]}`, tok, { nombre: 'x' })
+      ok(n, 'cambiar su ficha con un token de antes', intacta(x), 'nada', visto(x))
+    }
+  }
+  for (const [n, a] of Object.entries(antes)) {
+    const c = `corte_uno_${n}`
+    await nadaSirve(n, a, c)
+    // Mientras B2 no levante el corte, tampoco lo que se pida después.
+    let x = await AUTH('PUT', `/admin/users/${u[n]}`, E.SERVICIO, { password: E.CLAVE })
+    ok('service_role', 'poner contraseña a una cuenta cortada', x.s >= 400 && !conSesion(await teclea(c)), 'rechazo', `${x.s} ${x.t}`)
+    const liga = (await AUTH('POST', '/admin/generate_link', E.SERVICIO, { type: 'recovery', email: `${c}@prueba.local` })).j?.hashed_token
+    x = await AUTH('POST', '/verify', null, { type: 'recovery', token_hash: liga })
+    ok('service_role', 'entrar a una cuenta cortada con una liga nueva', !conSesion(x), 'rechazo', `${x.s} ${x.t}`)
+    x = await dios.prueba(`insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at) values (gen_random_uuid(), '${u[n]}', 'totp', 'verified', now(), now())`)
+    ok('Auth', 'registrar un factor en una cuenta cortada', /se cortaron/.test(x.error ?? ''), 'rechazo', x.error ?? 'entró')
+  }
+
+  // Guardarla otra vez no vuelve a cortar.
+  const sello = () => bd.sql(`select string_agg(x::text, '|' order by x::text) from public.accesos_cortados x where org_id = '${o}'`), sellado = await sello()
+  r = await rest('PATCH', `organizaciones?id=eq.${o}`, T.socio, { tipo_servicio: 'plataforma', giro: 'x' }, 'return=representation')
+  ok('socio', 'guardar una empresa que ya era de plataforma', sellado === await sello(), 'no vuelve a cortar', 'cortó otra vez')
+
+  // El primer administrador, dado de alta después, entra y trabaja; y guardar no lo saca.
+  const dos = await empresaCon('dos', { responsable: 'responsable' })
+  r = await convierte(dos.o)
+  const adm = await cuentaNueva('corte_dos_nuevo')
+  r = await rpc('asignar_primer_administrador', T.socio, { p_org: dos.o, p_cuenta: adm })
+  ok('socio', 'nombrar al primer administrador después de convertir', r.s < 300, 'entra', visto(r))
+  let ses = await entra('corte_dos_nuevo')
+  r = await AUTH('PUT', '/user', ses, { password: `${E.CLAVE}N` })
+  ok('primer administrador', 'poner su propia contraseña', r.s === 200, '200', `${r.s} ${r.t}`)
+  const otraVez = await teclea('corte_dos_nuevo', `${E.CLAVE}N`)
+  ok('primer administrador', 'entrar con su propia contraseña', conSesion(otraVez), 'entra', `${otraVez.s} ${otraVez.t}`)
+  ses = await segundoFactor(otraVez.j.access_token)
+  await rest('PATCH', `organizaciones?id=eq.${dos.o}`, T.socio, { tipo_servicio: 'plataforma', giro: 'x' }, 'return=minimal')
+  r = await rpc('cliente_mi_acceso', ses)
+  ok('primer administrador', 'leer su empresa, también después de que la guarden', r.n === 1 && r.j[0].falta_segundo_factor === false, '1', visto(r))
+
+  // Desde la consola SQL corta igual.
+  const tres = await empresaCon('tres', { responsable: 'responsable' }), s3 = (await teclea('corte_tres_responsable')).j
+  await bd.sql(`update public.organizaciones set tipo_servicio = 'plataforma' where id = '${tres.o}'`)
+  ok('postgres', 'convertir desde la consola: la contraseña y el token de antes', !conSesion(await teclea('corte_tres_responsable')) && (await rpc('cliente_mi_acceso', s3.access_token)).n === 0, 'no sirven', 'sirven')
+
+  // Carreras. En orden forzado: una conexión se queda dentro de su transacción mientras
+  // entra la otra. `cambia` es lo que manda la ruta de la contraseña temporal.
+  const cambia = (cta) => AUTH('PUT', `/admin/users/${cta}`, E.SERVICIO, { password: `${E.CLAVE}T`, user_metadata: { debe_cambiar_contrasena: true } })
+  const util = async (n) => conSesion(await teclea(n, `${E.CLAVE}T`)) || conSesion(await teclea(n))
+  const vivas = (cta) => dios.sql(`select count(*) from auth.sessions where user_id = '${cta}'`)
+  const factores = (cta) => dios.sql(`select count(*) from auth.mfa_factors where user_id = '${cta}'`)
+  const convierteSql = (org) => `update public.organizaciones set tipo_servicio = 'plataforma' where id = '${org}'`
+  const cifrada = await dios.sql(`select extensions.crypt('${E.CLAVE}T', extensions.gen_salt('bf', 4))`)
+  for (const [k, que, primera, segunda] of [
+    ['a', 'una contraseña a medio escribir cuando se convierte', (x) => dios.sql(`begin; set local role supabase_auth_admin; update auth.users set encrypted_password = '${cifrada}' where id = '${x.u.r}'`), (x) => bd.sql(convierteSql(x.o))],
+    ['b', 'una contraseña que llega a media conversión', (x) => dios.sql(`begin; set local role postgres; ${convierteSql(x.o)}`), (x) => cambia(x.u.r)],
+    ['c', 'un inicio de sesión que llega a media conversión', (x) => dios.sql(`begin; set local role postgres; ${convierteSql(x.o)}`), () => teclea('corte_c_r')],
+    ['e', 'un segundo factor que llega a media conversión', async (x) => { x.t = (await teclea('corte_e_r')).j.access_token; await dios.sql(`begin; set local role postgres; ${convierteSql(x.o)}`) }, (x) => AUTH('POST', '/factors', x.t, { factor_type: 'totp', friendly_name: 'tarde' })],
+    ['d', 'una sesión a medio abrir cuando se convierte', (x) => dios.sql(`begin; set local role supabase_auth_admin; insert into auth.sessions (id, user_id, created_at, updated_at) values (gen_random_uuid(), '${x.u.r}', now(), now())`), (x) => bd.sql(convierteSql(x.o))],
+  ]) {
+    const x = await empresaCon(k, { r: 'responsable' })
+    await primera(x)
+    let lista = false
+    const s = segunda(x).then((y) => { lista = true; return y })
+    await espera(700)
+    const espero = !lista
+    await dios.sql('commit')
+    const y = await s
+    ok('carrera', que, espero && !(y?.t && conSesion(y)) && !await util(`corte_${k}_r`) && await vivas(x.u.r) === '0' && await factores(x.u.r) === '0', 'espera, y no queda nada útil', `${espero ? 'esperó' : 'no esperó'} · ${y?.s ?? ''} · ${await vivas(x.u.r)} sesiones · ${await factores(x.u.r)} factores`)
+  }
+  // Y sueltas: la contraseña cae en cualquier momento de la conversión.
+  let utiles = 0, puestas = 0
+  for (const i of rango(20)) {
+    const x = await empresaCon(`s${i}`, { r: 'responsable' })
+    const [, y] = await Promise.all([espera(i % 7).then(() => convierte(x.o)), espera(i % 5).then(() => cambia(x.u.r))])
+    if (y.s < 300) puestas++
+    if (await util(`corte_s${i}_r`)) utiles++
+  }
+  igual('carrera', `cambiar la contraseña mientras se convierte: contraseñas útiles (${puestas} de 20 alcanzaron a escribirse)`, utiles, 0)
+}
+
+// ═══ 12 · Archivos: sólo la subida normal, y convertir la corta a medio camino ═
+// Storage tiene otras formas de escribir, y varias terminan después sin volver a preguntar. Ninguna
+// se puede empezar con una sesión, en ninguna empresa. Se mira el CONTENIDO, no sólo el renglón.
+const TARDE = /no se cambian con un permiso anterior/
+const SIN_VIA = /row-level security policy|Object not found|Access denied/i
+const PERSONAL = ['socio', 'consultor', 'auditor']
+// Una petición a la puerta S3 de Storage con la sesión de esa persona, firmada como lo hace un cliente S3.
+async function s3(tok, m, ruta, q = '', cuerpo = '', x = {}) {
+  const hace = (y) => createHash('sha256').update(y).digest('hex'), firma = (k, y) => createHmac('sha256', k).update(y).digest()
+  const cuando = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), dia = cuando.slice(0, 8), alcance = `${dia}/stub/s3/aws4_request`
+  const h = { host: new URL(E.STORAGE).host, 'x-amz-content-sha256': hace(cuerpo), 'x-amz-date': cuando, 'x-amz-security-token': tok, ...x }, n = Object.keys(h).sort()
+  const canon = [m, `/s3${ruta}`, q, ...n.map((k) => `${k}:${h[k]}`), '', n.join(';'), hace(cuerpo)].join('\n')
+  const llave = firma(firma(firma(firma(`AWS4${E.ANON}`, dia), 'stub'), 's3'), 'aws4_request')
+  const enc = { ...h }
+  delete enc.host
+  const r = await fetch(`${E.STORAGE}/s3${ruta}${q ? `?${q}` : ''}`, { method: m, signal: AbortSignal.timeout(60000), body: cuerpo || undefined,
+    headers: { ...enc, authorization: `AWS4-HMAC-SHA256 Credential=stub/${alcance}, SignedHeaders=${n.join(';')}, Signature=${createHmac('sha256', llave).update(['AWS4-HMAC-SHA256', cuando, alcance, hace(canon)].join('\n')).digest('hex')}` } })
+  return { s: r.status, t: await r.text() }
+}
+async function archivos() {
+  const S = (m, u, tok, x, h) => pide('STORAGE', m, u, tok, x, h), baja = (b, n) => S('GET', `/object/${b}/${n}`, E.SERVICIO).then((r) => r.t, (e) => `no abre: ${e.message}`)
+  const renglones = (o) => dios.sql(`select md5(string_agg(x::text, '|' order by name)) from storage.objects x where name like '${o}/%'`)
+  const ENCIMA = { 'x-upsert': 'true' }
+  const nueva = async (clave) => {
+    const x = await empresaCon(clave, { r: 'responsable' })
+    for (const [p, papel] of [['consultor', 'lider'], ['auditor', 'auditor']]) {
+      const r = await rest('POST', 'usuarios_organizaciones', T.socio, { usuario_id: id(p), org_id: x.o, papel }, 'return=minimal')
+      if (r.s >= 300) throw new Error(`no se asignó ${p}: ${visto(r)}`)
+    }
+    return { ...x, cliente: (await teclea(`corte_${clave}_r`)).j.access_token }
+  }
+  const conMano = async (o) => { const r = await convierte(o); if (r.n !== 1) throw new Error(`no se convirtió: ${visto(r)}`) }
+  // Una liga de subida como las que daba Storage: hoy nadie la puede pedir, y se firma aquí con la llave de esta corrida.
+  const firmada = (quien, b, n) => {
+    const ya = Math.floor(Date.now() / 1000), p = [{ alg: 'HS256', typ: 'JWT' }, { owner: quien, url: `${b}/${n}`, upsert: true, scope: 'upload', iat: ya, exp: ya + 3600 }].map((x) => Buffer.from(JSON.stringify(x)).toString('base64url')).join('.')
+    return `/object/upload/sign/${b}/${n}?token=${p}.${createHmac('sha256', E.SECRETO).update(p).digest('base64url')}`
+  }
+
+  for (const [b, [ext, tipo]] of Object.entries(CUBETAS)) for (const clase of ['consultoría', 'plataforma']) {
+    const h = { 'content-type': tipo }, { o, u, cliente } = await nueva(`vias_${b}_${clase === 'plataforma' ? 'p' : 'c'}`), ruta = (n) => `${o}/2026/${n}.${ext}`
+    const sube = async (n, x) => { const r = await S('POST', `/object/${b}/${ruta(n)}`, E.SERVICIO, Buffer.from(x), h); if (r.s !== 200) throw new Error(`no subió ${n}: ${r.s} ${r.t}`) }
+    await sube('fijo', 'ORIGINAL'); await sube('otro', 'OTRO')
+    if (clase === 'plataforma') await conMano(o)
+    const partes = (tok, n, enc = {}) => S('POST', '/upload/resumable', tok, undefined, { 'tus-resumable': '1.0.0', 'upload-length': '7', 'upload-metadata': Object.entries({ bucketName: b, objectName: ruta(n), contentType: tipo }).map(([k, y]) => `${k} ${Buffer.from(y).toString('base64')}`).join(), ...enc })
+    const antes = await renglones(o), PISADO = Buffer.from('PISADO!')
+    for (const [p, tok] of [...PERSONAL.map((x) => [x, T[x]]), ['cliente', cliente]]) {
+      for (const [que, fn] of [
+        ['reemplazar con PUT', () => S('PUT', `/object/${b}/${ruta('fijo')}`, tok, PISADO, h)], ['subir con PUT', () => S('PUT', `/object/${b}/${ruta('put')}`, tok, PISADO, h)],
+        ['pedir una liga de subida', () => S('POST', `/object/upload/sign/${b}/${ruta('liga')}`, tok, {})], ['pedir una liga para reemplazar', () => S('POST', `/object/upload/sign/${b}/${ruta('fijo')}`, tok, {}, ENCIMA)],
+        ['empezar por partes', () => partes(tok, 'partes')], ['empezar un reemplazo por partes', () => partes(tok, 'fijo', ENCIMA)],
+        ['subir por S3', () => s3(tok, 'PUT', `/${b}/${ruta('s3')}`, '', 'PISADO!', h)], ['reemplazar por S3', () => s3(tok, 'PUT', `/${b}/${ruta('fijo')}`, '', 'PISADO!', h)],
+        ['empezar por partes en S3', () => s3(tok, 'POST', `/${b}/${ruta('s3partes')}`, 'uploads=', '', h)], ['copiar por S3', () => s3(tok, 'PUT', `/${b}/${ruta('s3copia')}`, '', '', { 'x-amz-copy-source': `/${b}/${ruta('otro')}` })],
+        ['copiar', () => S('POST', '/object/copy', tok, { bucketId: b, sourceKey: ruta('otro'), destinationKey: ruta('copia') })], ['copiar encima', () => S('POST', '/object/copy', tok, { bucketId: b, sourceKey: ruta('otro'), destinationKey: ruta('fijo') }, ENCIMA)],
+        ['mover', () => S('POST', '/object/move', tok, { bucketId: b, sourceKey: ruta('otro'), destinationKey: ruta('movido') })],
+      ]) {
+        const r = await fn()
+        ok(p, `${que} en ${b} de una empresa de ${clase}`, r.s >= 400 && SIN_VIA.test(r.t), 'rechazo', `${r.s} ${r.t.slice(0, 200)}`)
+      }
+      if (clase === 'plataforma' || p === 'cliente') for (const [que, n, enc] of [['subir', 'normal', h], ['reemplazar', 'fijo', { ...h, ...ENCIMA }]]) {
+        const r = await S('POST', `/object/${b}/${ruta(n)}`, tok, PISADO, enc)
+        ok(p, `${que} con la subida normal en ${b} de una empresa de ${clase}`, rechazo(r, RLS), 'rechazo', `${r.s} ${r.t}`)
+      }
+      // Una liga anterior a la migración: ésta sí llega a escribir, y la frena `corte_archivos`.
+      if (clase === 'plataforma') for (const n of ['fijo', 'vieja']) {
+        const r = await S('PUT', firmada(p === 'cliente' ? u.r : id(p), b, ruta(n)), null, PISADO, h)
+        ok(p, `usar una liga de subida anterior en ${b} (${n})`, r.s >= 400 && TARDE.test(r.t), 'rechazo', `${r.s} ${r.t}`)
+      }
+      ok(p, `los archivos de ${b} tras probar cada vía en ${clase}`, antes === await renglones(o), 'idénticos', 'cambiaron')
+      igual(p, `lo que dicen los archivos de ${b} tras probar cada vía en ${clase}`, [await baja(b, ruta('fijo')), await baja(b, ruta('otro'))], ['ORIGINAL', 'OTRO'])
+    }
+    // La normal sirve en consultoría, también para reemplazar un documento. La evidencia no se reemplaza.
+    if (clase === 'consultoría') for (const p of PERSONAL) {
+      let r = await S('POST', `/object/${b}/${ruta(p)}`, T[p], Buffer.from('UNO'), h)
+      ok(p, `subir con la subida normal en ${b}`, r.s === 200 && await baja(b, ruta(p)) === 'UNO', 'entra', `${r.s} ${r.t}`)
+      r = await S('POST', `/object/${b}/${ruta(p)}`, T[p], Buffer.from('DOS'), { ...h, ...ENCIMA })
+      const si = b === 'documentos'
+      ok(p, `reemplazar con la subida normal en ${b}`, (si ? r.s === 200 : rechazo(r, RLS)) && await baja(b, ruta(p)) === (si ? 'DOS' : 'UNO'), si ? 'entra' : 'rechazo', `${r.s} ${r.t}`)
+    }
+    // Lo que la app hace con su llave de servicio sigue igual en las dos.
+    for (const [que, m, url, x, enc] of [['reemplazar', 'PUT', `/object/${b}/${ruta('fijo')}`, Buffer.from('APP'), h], ['copiar', 'POST', '/object/copy', { bucketId: b, sourceKey: ruta('fijo'), destinationKey: ruta('copia') }],
+      ['mover', 'POST', '/object/move', { bucketId: b, sourceKey: ruta('fijo'), destinationKey: ruta('movido') }], ['borrar', 'DELETE', `/object/${b}/${ruta('copia')}`]]) {
+      const r = await S(m, url, E.SERVICIO, x, enc)
+      ok('service_role', `${que} en ${b} de una empresa de ${clase}`, r.s === 200, 'entra', `${r.s} ${r.t}`)
+    }
+  }
+
+  // La subida normal cruzada con la conversión. Storage todavía ve consultoría y autoriza; al
+  // escribir tiene que esperar, y ya no entra. La lenta termina de mandar el archivo después.
+  for (const [b, [ext, tipo]] of Object.entries(CUBETAS)) {
+    const h = { 'content-type': tipo }, { o } = await nueva(`media_${b}`), ruta = (n) => `${o}/2026/${n}.${ext}`, encima = b === 'documentos'
+    for (const p of PERSONAL) for (const n of [`fijo-${p}`, `lento-${p}`]) {
+      const r = await S('POST', `/object/${b}/${ruta(n)}`, T.socio, Buffer.from('ORIGINAL'), h)
+      if (r.s !== 200) throw new Error(`no subió ${n}: ${r.s} ${r.t}`)
+    }
+    const antes = await renglones(o), sueltas = []
+    const lenta = (tok, n, enc) => fetch(`${E.STORAGE}/object/${b}/${ruta(n)}`, { method: 'POST', duplex: 'half', signal: AbortSignal.timeout(60000), headers: { authorization: `Bearer ${tok}`, ...h, ...enc },
+      body: new ReadableStream({ async start(c) { c.enqueue(Buffer.from('TAR')); await new Promise((r) => sueltas.push(r)); c.enqueue(Buffer.from('DE')); c.close() } }) }).then(async (r) => ({ s: r.status, t: await r.text() }))
+    const lentas = PERSONAL.flatMap((p) => [[p, 'subir', lenta(T[p], `lento-nuevo-${p}`, {})], ...(encima ? [[p, 'reemplazar', lenta(T[p], `lento-${p}`, ENCIMA)]] : [])])
+    for (const l of lentas) l[2] = l[2].catch((e) => ({ s: 0, t: e.message }))
+    await espera(1000)
+    await dios.sql(`begin; set local role postgres; update public.organizaciones set tipo_servicio = 'plataforma' where id = '${o}'`)
+    const listas = new Set(), rapidas = PERSONAL.flatMap((p) => [[p, 'subir', `nuevo-${p}`, {}], ...(encima ? [[p, 'reemplazar', `fijo-${p}`, ENCIMA]] : [])])
+      .map(([p, que, n, enc]) => [p, que, n, S('POST', `/object/${b}/${ruta(n)}`, T[p], Buffer.from('TARDE'), { ...h, ...enc }).catch((e) => ({ s: 0, t: e.message })).then((r) => { listas.add(n); return r })])
+    await espera(1500)
+    const sinEsperar = new Set(listas)
+    await dios.sql('commit')
+    for (const [p, que, n, va] of rapidas) {
+      const r = await va
+      ok(p, `${que} en ${b} a media conversión`, !sinEsperar.has(n) && r.s >= 400 && TARDE.test(r.t), 'espera y se rechaza', `${sinEsperar.has(n) ? 'no esperó' : 'esperó'} · ${r.s} ${r.t}`)
+    }
+    for (const f of sueltas) f()
+    for (const [p, que, va] of lentas) { const r = await va; ok(p, `${que} en ${b}: empieza antes de convertir y termina después`, r.s >= 400 && TARDE.test(r.t), 'rechazo', `${r.s} ${r.t}`) }
+    ok('todas', `los renglones de ${b} tras la conversión`, antes === await renglones(o), 'idénticos', 'cambiaron')
+    for (const p of PERSONAL) for (const n of [`fijo-${p}`, `lento-${p}`]) igual(p, `${n.split('-')[0]}: lo que dice el archivo de ${b} tras la conversión`, await baja(b, ruta(n)), 'ORIGINAL')
+  }
+
+  // Al revés: una subida a medio escribir. La conversión la espera, y queda ANTES.
+  const m = await nueva('espera'), n = `${m.o}/2026/primero.pdf`
+  await dios.sql(`begin; set local role service_role; insert into storage.objects (bucket_id, name, owner_id) values ('documentos', '${n}', '${id('socio')}')`)
+  let lista = false
+  const conv = convierte(m.o).then((r) => { lista = true; return r })
+  await espera(700)
+  const espero = !lista
+  await dios.sql('commit')
+  ok('carrera', 'convertir mientras termina una subida', espero && (await conv).n === 1 && await existe('documentos', n), 'espera, y las dos quedan', espero ? 'esperó' : 'no esperó')
+
+  // Y sueltas: el reemplazo cae en cualquier momento de la conversión.
+  let entraron = 0, malas = 0
+  for (const i of rango(20)) {
+    const x = await nueva(`suelta_${i}`), f = `${x.o}/2026/x.pdf`, h = { 'content-type': 'application/pdf' }
+    await S('POST', `/object/documentos/${f}`, T.socio, Buffer.from('ORIGINAL'), h)
+    const pisa = (t) => S('POST', `/object/documentos/${f}`, T.socio, Buffer.from(t), { ...h, ...ENCIMA })
+    const [, r] = await Promise.all([espera(i % 7).then(() => convierte(x.o)), espera(i % 5).then(() => pisa('ENTRA'))])
+    const queda = await baja('documentos', f), otra = await pisa('OTRA VEZ')
+    if (r.s === 200) entraron++
+    if (queda !== (r.s === 200 ? 'ENTRA' : 'ORIGINAL') || (r.s !== 200 && !TARDE.test(r.t) && !rechazo(r, RLS)) || !rechazo(otra, RLS) || await baja('documentos', f) !== queda) malas++
+  }
+  igual('carrera', `reemplazar mientras se convierte: resultados a medias (${entraron} de 20 entraron antes)`, malas, 0)
+}
+
 // ═══ Todo junto ═════════════════════════════════════════════════════════════
 // Con el mínimo de comprobaciones de cada parte: una que se quede corta no es un verde.
 const PARTES = [
-  ['preparar', preparar, 300], ['leer', leer, 8000], ['escribir', escribir, 25000], ['llevarse', llevarse, 120], ['forma', forma, 13], ['funciones', funciones, 4800], ['storage', storage, 6000],
-  ['ascenso', ascenso, 950], ['bitácora', bitacora, 700], ['soporte', soporte, 4500], ['mudanzas', mudanzas, 250], ['carreras', carreras, 12],
+  ['preparar', preparar, 300], ['leer', leer, 8000], ['escribir', escribir, 27000], ['llevarse', llevarse, 120], ['forma', forma, 14], ['funciones', funciones, 4800], ['storage', storage, 6400],
+  ['ascenso', ascenso, 1200], ['bitácora', bitacora, 1100], ['soporte', soporte, 4500], ['mudanzas', mudanzas, 250], ['carreras', carreras, 13], ['corte', corte, 212], ['archivos', archivos, 330],
 ]
 async function principal() {
   const inicio = Date.now()

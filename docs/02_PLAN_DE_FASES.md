@@ -1477,14 +1477,21 @@ más cerrado. Lo que Summit cambie en las sesiones del 4 al 8 de enero se ajusta
   la empresa **de consultoría** (Summit lleva su expediente) de la **de plataforma**
   (lo lleva ella): en la segunda, Summit entra sólo con **soporte autorizado**, con
   vencimiento y registro.
-- **Bitácora completa.** `audit_logs` rechaza UPDATE y DELETE, pero falta cubrir
-  `TRUNCATE` y sumar las tablas que hoy no se registran:
+- **Corte al convertir** ✅ *código listo, 27 dic 2026 · `20261227160000` por aplicar (`G09`)*. Cuando
+  una empresa pasa a plataforma, dejan de servir las contraseñas, sesiones, segundos factores y ligas
+  anteriores de su gente: con ellos se podía entrar sin soporte. Y en todas las empresas queda **una sola forma
+  de subir archivos**, la que usa la app: nadie deja una subida preparada para terminarla después (`docs/08` §4). ⚠️ Una empresa que ya tuvo administrador no admite otro después, ni con una cuenta nueva: **hasta
+  `B2` no se convierte ninguna empresa que ya tenga cuentas**. El detalle, en `docs/08` §5.
+- **Bitácora completa** ✅ *código listo, 27 dic 2026 · `20261227140000` y `20261227150000`
+  por aplicar*. Ningún rol de la app puede vaciar una tabla (`TRUNCATE`) ni ponerle un trigger,
+  y ya se registran las que faltaban:
   - ⚠️ **`mediciones`**: quedó fuera a propósito en la Fase 02, para no llenar la bitácora de
-    números. **Se revierte** (26 dic 2026): corregir una medición **sobrescribe la anterior y
-    no deja rastro**, y ese número decide si un indicador cumple. El ruido se resuelve con
+    números. **Se revirtió** (26 dic 2026): corregir una medición **sobrescribía la anterior y
+    no dejaba rastro**, y ese número decide si un indicador cumple. El ruido se resuelve con
     un filtro en la pantalla, no dejando de guardar.
   - Alcance, equipo y agenda de auditorías, `cambios_sgc_documentos`, y los catálogos
-    `norma_clausulas` y `nom_requisitos`, que quedaron fuera por el volumen al importar.
+    `norma_clausulas` y `nom_requisitos`: un cambio que no cambia nada no deja renglón, para
+    que importar no la llene.
   - **Siguen fuera, con motivo:** las respuestas y códigos de los cuestionarios, por el
     **anonimato**; los historiales, que ya son bitácora; y notificaciones y preferencias.
 - **Respaldo de fotos y adjuntos**, que la copia diaria no incluye, y una restauración de
@@ -1500,6 +1507,25 @@ más cerrado. Lo que Summit cambie en las sesiones del 4 al 8 de enero se ajusta
   vencimientos, calendario y documentos aprobados, según `G02`.
 - **Sube evidencia** de una acción; el responsable de Summit recibe el aviso.
 - El administrador de la empresa da de alta y de baja a **su** gente.
+- ⚠️ **Recuperar el acceso después de convertir. Requisito antes de convertir la primera empresa que ya
+  tenga cuentas:** su gente queda sin forma de entrar (`B1`, «Corte al convertir»). Cada quien pone su
+  contraseña **sin que Summit la conozca**, y antes confirma que el correo de acceso es suyo: Summit pudo
+  haberlo cambiado. Quien levante el corte vuelve a borrar sesiones, factores y ligas en la misma transacción,
+  y no acepta un token emitido antes.
+- **Requisitos que deja el corte** (`docs/08` §5):
+  - Al nombrar al primer administrador, borrar sus segundos factores, sesiones y ligas anteriores.
+  - Poder nombrar a otro administrador cuando el anterior quedó cortado, y rechazar **con su motivo** a una cuenta
+    cortada. Hoy la acepta, y esa empresa se queda sin quien entre.
+  - `motivoDePlataforma()` (`src/lib/api/usuarios.ts`) dice el motivo real. A un administrador cortado hoy le dice
+    que «todavía no activa su segundo factor», y no puede activarlo.
+  - Quitar los teléfonos de aviso (`push_suscripciones`) registrados antes del corte.
+  - No reutilizar rutas de archivos: una liga de lectura anterior enseña lo que haya en esa ruta.
+  - Al abrir Storage a la gente de la empresa, `impedir_archivo_de_plataforma()` deja pasar a quien sí puede
+    escribir en ella, y a nadie más. Sólo existe la subida normal (`.upload()`): ni ligas de subida ni subidas por
+    partes.
+- **Dos detalles de la cola de fotos:** el motivo de una foto rechazada porque la empresa ya se convirtió sale en
+  inglés; y, al recargar sin señal, la foto pendiente pierde su etiqueta «Por subir» en la ficha del hallazgo
+  (`PanelAdjuntos.tsx`). La foto no se pierde.
 - Aviso de privacidad al entrar por primera vez.
 - Los cuestionarios e informes NOM-035 se pueden montar aquí después: ya cuelgan
   de `org_id`.
@@ -1516,7 +1542,7 @@ más cerrado. Lo que Summit cambie en las sesiones del 4 al 8 de enero se ajusta
 ⚠️ En los textos anteriores al 26 dic 2026, «`F06·B1`» es el portal, «`F06·B2`» los
 reportes y «`F06·B3`» la administración, que ahora es `F06·B5`.
 
-## F06·B4 — Buscador global  ✅ *código listo, 23 sep 2026 · migración `G00` por aplicar*
+## F06·B4 — Buscador global  ✅ *código listo y migración `G00` aplicada, 23 sep 2026*
 
 Vista `indice_busqueda_global` + RPC `buscar_global` sobre organizaciones,
 proyectos, documentos, hallazgos, acciones y obligaciones. Por **prefijo**
@@ -1543,7 +1569,8 @@ proyectos, documentos, hallazgos, acciones y obligaciones. Por **prefijo**
   que la persona cambia al entrar (decisión del dueño), roles, reseteo y baja.
   Va por `/api/users` con `service_role` porque toca `auth.users`, y **la baja
   bloquea la cuenta en `auth`**: `activo = false` a secas no le cerraba la puerta
-  a un consultor, porque `mis_organizaciones()` no mira `activo`. La asignación a
+  a un consultor. Desde `F06·B1` (`20261227120000`) `mis_organizaciones()` también mira
+  `activo`; el bloqueo en `auth` se queda, porque es el que impide entrar. La asignación a
   organizaciones **se queda en la pestaña Equipo** del expediente.
 - **Configuración** ✅ *código listo, 23 sep 2026*: datos de la firma, **logotipo
   incrustado** (un `data:` dentro de la fila, para que el membrete salga sin
@@ -1571,6 +1598,8 @@ El detalle, en [`09_TAREAS_DEL_DUENO.md`](09_TAREAS_DEL_DUENO.md) y
 `G00` ✅ Migración del buscador. `G01` Reportes: dos documentos y sus decisiones.
 `G02` Decidir qué ve y qué hace cada rol del cliente. `G04` Revisar la configuración
 de la firma. `G06` Las cuatro sesiones. `G07` Los datos de los 2 pilotos.
+`G08` Segundo factor de todo el personal, antes de la primera empresa de plataforma.
+`G09` Aplicar el corte de accesos, con su consulta previa.
 `J04` Aviso de privacidad y contrato de datos, **antes de que entre un piloto**.
 `G03` (facturación) y `G05` (comercial y finanzas): ⏸️ **pospuestas**.
 

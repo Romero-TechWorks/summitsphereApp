@@ -14,6 +14,49 @@ export type Database = {
   }
   public: {
     Tables: {
+      accesos_cortados: {
+        Row: {
+          cortado_en: string
+          cortado_por: string | null
+          org_id: string
+          usuario_id: string
+        }
+        Insert: {
+          cortado_en?: string
+          cortado_por?: string | null
+          org_id: string
+          usuario_id: string
+        }
+        Update: {
+          cortado_en?: string
+          cortado_por?: string | null
+          org_id?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accesos_cortados_cortado_por_fkey"
+            columns: ["cortado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accesos_cortados_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accesos_cortados_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       acciones: {
         Row: {
           actualizado_en: string
@@ -4574,6 +4617,7 @@ export type Database = {
       }
     }
     Functions: {
+      acceso_cortado: { Args: { p_usuario: string }; Returns: boolean }
       acceso_de_cliente: {
         Args: never
         Returns: {
@@ -4811,6 +4855,7 @@ export type Database = {
       }
       hallazgos_para_cliente: { Args: { p_org: string }; Returns: string[] }
       meses_de_programa_validos: { Args: { p: Json }; Returns: boolean }
+      mi_acceso_cortado: { Args: never; Returns: boolean }
       mi_cuenta_activa: { Args: never; Returns: boolean }
       mis_organizaciones: { Args: never; Returns: string[] }
       org_de_la_ruta: { Args: { p_ruta: string }; Returns: string }

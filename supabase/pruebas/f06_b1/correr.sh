@@ -4,6 +4,7 @@
 #   20261227130000_empresas_de_plataforma.sql   [T34]
 #   20261227140000_bitacora_completa.sql        [T35]
 #   20261227150000_sin_permiso_trigger.sql      [T36]
+#   20261227160000_corte_al_convertir.sql       [T37]
 #
 #   bash supabase/pruebas/f06_b1/correr.sh        (desde summitApp/)
 #
@@ -11,9 +12,10 @@
 # anteriores, siembra tres empresas y 23 personas, toma una «foto» de lo que el
 # personal ve y edita, aplica la nueva, compara la foto y corre las comprobaciones.
 # Con la segunda repite lo mismo, con dos empresas y nueve personas más; con la
-# tercera, sobre filas viejas cruzadas entre empresas; con la cuarta, otra vez la foto.
+# tercera, sobre filas viejas cruzadas entre empresas; con la cuarta, otra vez la foto;
+# con la quinta, sobre gente que ya usa su cuenta y una empresa ya convertida.
 #
-# ⚠️ Prueba ESA cadena y se detiene en T36: una migración posterior no entra aquí. Lo que
+# ⚠️ Prueba ESA cadena y se detiene en T37: una migración posterior no entra aquí. Lo que
 # toda migración tiene que conservar lo cuida aislamiento.sh, que las aplica todas.
 #
 # Nunca toca la base real, no abre ningún puerto y no deja archivos. Sale con
@@ -45,7 +47,7 @@ USUARIO=supabase_admin psql_c < "$AQUI/../b1_cuestionarios/00_storage_minimo.sql
 USUARIO=supabase_admin psql_c < "$AQUI/05_auth_minimo.sql"
 n=0
 for m in "$MIGS"/*.sql; do
-  # Sólo las anteriores: las de T34 a T36 van abajo.
+  # Sólo las anteriores: las de T34 a T37 van abajo.
   [[ "$(basename "$m")" < "$NUEVA" ]] || continue
   psql_c -1 < "$m" >/dev/null || { echo "FALLA $m"; exit 1; }
   n=$((n + 1))
@@ -263,8 +265,46 @@ else
 fi
 SALIDA+=$'\n'"$(psql_c < "$AQUI/70_comprobaciones_trigger.sql")"
 
+# ═══ T37 ═══
+CORTE="20261227160000_corte_al_convertir.sql"
+echo "== gente que ya usa su cuenta y otra foto"
+psql_c -1 < "$AQUI/90_siembra_corte.sql" >/dev/null
+# La prueba tiene que ser capaz de ver el hueco que esta tarea cierra: U se convierte antes.
+psql_c -At -c "select prueba.ve('socio', 'aal2', format('update organizaciones set tipo_servicio = %L where id = %L returning %L', 'plataforma', prueba.id('U'), 'x'))" >/dev/null
+HUECO="$(psql_c -At -c "select prueba.entradas('u_resp') || ' ' || prueba.ve('u_resp', 'aal1', 'select nombre from cliente_vencimientos()')")"
+psql_c -c "update prueba.corte set audit_id = (select max(id) from public.audit_logs)"
+ANTES="$(psql_c < "$AQUI/foto.sql")"
+ANTES_CLI="$(psql_c -At -c "$CLIENTES")"
+
+echo "== $CORTE"
+psql_c -1 < "$MIGS/$CORTE"
+DESPUES="$(psql_c < "$AQUI/foto.sql")"
+DESPUES_CLI="$(psql_c -At -c "$CLIENTES")"
+
+SALIDA+=$'\n\n── T37 · 0 · Antes contra después'
+if [ "$HUECO" = "contraseña,teléfono,códigos,sesión,renovar,factor,liga,email,google Vence U" ]; then
+  SALIDA+=$'\n'"OK    antes de la migración, convertir SÍ dejaba vivos los accesos anteriores"
+else
+  SALIDA+=$'\n'"FALLA la prueba no reproduce el hueco: $HUECO"
+fi
+LINEAS=$(wc -l <<<"$ANTES")
+if [ "$LINEAS" -gt 2000 ] && [ "$ANTES" = "$DESPUES" ]; then
+  SALIDA+=$'\n'"OK    el personal activo ve y edita lo mismo ($LINEAS resultados idénticos)"
+else
+  SALIDA+=$'\n'"FALLA el personal activo NO ve o edita lo mismo ($LINEAS resultados)"
+  SALIDA+=$'\n'"$(diff <(echo "$ANTES") <(echo "$DESPUES") | head -20 || true)"
+fi
+LINEAS=$(wc -l <<<"$ANTES_CLI")
+if [ "$LINEAS" -ge 400 ] && [ "$ANTES_CLI" = "$DESPUES_CLI" ]; then
+  SALIDA+=$'\n'"OK    los clientes reciben lo mismo de sus diez consultas ($LINEAS resultados idénticos)"
+else
+  SALIDA+=$'\n'"FALLA los clientes NO reciben lo mismo ($LINEAS resultados)"
+  SALIDA+=$'\n'"$(diff <(echo "$ANTES_CLI") <(echo "$DESPUES_CLI") | head -20 || true)"
+fi
+SALIDA+=$'\n'"$(psql_c < "$AQUI/95_comprobaciones_corte.sql")"
+
 sed '/^$/d' <<<"$SALIDA"
 OK=$(grep -c '^OK' <<<"$SALIDA" || true)
 FALLA=$(grep -c '^FALLA' <<<"$SALIDA" || true)
 echo "== Resultado: $OK OK · $FALLA FALLA"
-[ "$FALLA" = 0 ] && [ "$OK" -ge 293 ]
+[ "$FALLA" = 0 ] && [ "$OK" -ge 565 ]

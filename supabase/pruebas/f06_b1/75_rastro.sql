@@ -5,11 +5,12 @@
 
 -- Se borra una fila que ya existe y se vuelve a meter: así no choca con ningún código
 -- único. Luego se cambia CADA columna que se deje. `p_apaga`: los candados que impiden
--- borrar esa tabla; el rastro se comprueba sin ellos.
-create function prueba.rastro(t regclass, p_org uuid, p_apaga text[]) returns jsonb
+-- borrar esa tabla; el rastro se comprueba sin ellos. `p_quien`: una persona sembrada, o
+-- `service_role`, que no trae sesión y deja el autor vacío.
+create function prueba.rastro(t regclass, p_org uuid, p_apaga text[], p_quien text) returns jsonb
 language plpgsql set search_path = public as $$
 declare
-  autor   uuid  := prueba.id('socio');
+  autor   uuid  := case when p_quien <> 'service_role' then prueba.id(p_quien) end;
   tiene   boolean := exists (select 1 from pg_attribute where attrelid = t and attname = 'org_id');
   cols    text  := prueba.columnas(t);
   mal     jsonb := '[]';
@@ -24,7 +25,8 @@ declare
   x       text;
   n       int;
 begin
-  perform set_config('request.jwt.claim.sub', autor::text, true);
+  perform set_config('request.jwt.claim.sub', coalesce(autor::text, ''), true),
+          set_config('request.jwt.claims', case when autor is null then '{"role":"service_role"}' else json_build_object('role', 'authenticated', 'sub', autor, 'aal', 'aal2')::text end, true);
   foreach x in array p_apaga loop execute format('alter table %s disable trigger %I', t, x); end loop;
 
   <<filas>>
@@ -85,8 +87,32 @@ begin
                             and org_id is not distinct from o::uuid and registro_id is not distinct from fila ->> 'id'),
          string_agg(format('antes %s, después %s, autor %s, empresa %s', case when antes is null then 'vacío' when antes = p_antes then 'bien' else 'distinto' end,
                            case when despues is null then 'vacío' when despues = p_despues then 'bien' else 'distinto' end,
-                           case when usuario_id = p_autor then 'bien' else 'mal' end, case when org_id is not distinct from o::uuid then 'bien' else 'mal' end), '; ')
+                           case when usuario_id is not distinct from p_autor then 'bien' else 'mal' end, case when org_id is not distinct from o::uuid then 'bien' else 'mal' end), '; ')
     into n, otros
     from audit_logs where id > p_desde and tabla = t::text and operacion = p_op;
   return case when n = 1 then null when otros is null then 'no deja renglón' else n || ' renglones correctos (' || left(otros, 120) || ')' end;
+end $$;
+
+-- Cambia de una vez todo lo que el historial de un hallazgo vigila, como esa persona o como
+-- `service_role`, y dice qué campos dejaron UN renglón exacto: su empresa, su autor, lo de
+-- antes y lo de después. La llama scripts/verificar_aislamiento.mjs, y se deshace.
+create function prueba.historial(p_quien text, p_cambio text) returns text
+language plpgsql set search_path = public as $$
+declare
+  h     uuid := prueba.id('A:h:suelto');
+  autor uuid := case when p_quien <> 'service_role' then prueba.id(p_quien) end;
+  a     jsonb := (select to_jsonb(x) from hallazgos x where id = h);
+  d     jsonb;
+  v     text;
+  viejos uuid[] := array(select id from hallazgos_historial where hallazgo_id = h);
+begin
+  p_cambio := format('update public.hallazgos set %s where id = %L returning ''cambió''', p_cambio, h);
+  v := case when autor is null then prueba.servicio(p_cambio) else prueba.ve(p_quien, 'aal2', p_cambio) end;
+  if v is distinct from 'cambió' then return 'no se dejó cambiar: ' || coalesce(v, 'cero filas'); end if;
+  d := (select to_jsonb(x) from hallazgos x where id = h);
+  return (select string_agg(campo, ', ' order by campo) from (
+            select campo from hallazgos_historial x
+             where hallazgo_id = h and x.id <> all (viejos) and org_id = prueba.id('A') and hecho_por is not distinct from autor
+               and antes is not distinct from a ->> campo and despues is not distinct from d ->> campo and antes is distinct from despues
+             group by campo having count(*) = 1) y);
 end $$;

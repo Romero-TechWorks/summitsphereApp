@@ -1298,6 +1298,21 @@ cliente_revocar_soporte(p_id)                     -- administrador; termina todo
 asignar_primer_administrador(p_org, p_cuenta)     -- socio, una sola vez por empresa
 ```
 
+### `accesos_cortados`  [F06·B1]
+
+🆕 `20261227160000_corte_al_convertir.sql`, por aplicar (`G09`). Las cuentas `cliente` cuyos accesos dejaron
+de servir al pasar su empresa a plataforma. Reglas en `docs/08` §5.
+
+| Columna | Tipo | Nota |
+|---|---|---|
+| `usuario_id`, `org_id` | uuid FK, PK entre las dos | La cuenta y la empresa que se convirtió |
+| `cortado_en` | timestamptz NOT NULL | |
+| `cortado_por` | uuid FK → `usuarios` | Quién convirtió. Vacío: fue desde la consola SQL |
+
+⚠️ **Nadie la escribe directo, tampoco `service_role`**: borrar un renglón levantaría el corte. La llena el
+trigger de `organizaciones` al convertir. Mientras el renglón exista y la empresa sea de plataforma, la cuenta
+no lee, no abre sesión y no recibe contraseña. Levantarlo es de `F06·B2`.
+
 ## Finanzas y facturación  ⏸️ *pospuesta, 26 dic 2026*
 Se heredan de JDM Built con el dominio cambiado: `transacciones` (con
 `proyecto_id` en vez de `activo_id`), `metas`, `catalogo_servicios`, `facturas`,

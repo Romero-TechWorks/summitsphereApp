@@ -63,7 +63,12 @@ commit**. La documentación es parte del producto.
 Una línea por decisión; el motivo está en `docs/16`, en el tema que se indica.
 
 **Base y permisos** (tema 2)
-- `mis_organizaciones()` ya incluye al socio y la partición de pruebas. Quién **escribe** lo decide `puedo_editar_org()`.
+- `mis_organizaciones()` ya incluye al socio y la partición de pruebas. No devuelve nada a un `cliente` ni a una cuenta de
+  baja, y una empresa de plataforma sólo a quien tiene soporte vigente. Quién **escribe** lo decide `puedo_editar_org()`.
+- Un `cliente` no lee tablas, lee funciones `cliente_*`. Una tabla nueva con `org_id` lleva sus candados de empresa y su
+  bitácora, y se siembra en la prueba de aislamiento.
+- En Storage sólo se sube con `.upload()`: ni ligas de subida, ni `update`, `copy` o `move`, ni subidas por partes.
+- `accesos_cortados` no la escribe nadie: la llena la base al convertir una empresa a plataforma.
 - `dev` es una marca encima del rol, no un rol. Sin `org_id`, una tabla compara `es_demo` contra `soy_dev()`.
 - **Los tipos se generan del Supabase local en Docker**, con todas las migraciones, y **nunca con `--linked`**:
   `npx supabase gen types typescript --local > src/types/database.ts`, en el mismo commit que toca el esquema.

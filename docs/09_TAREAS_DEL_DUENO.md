@@ -1271,6 +1271,133 @@ De cada empresa: razón social, plantas, la persona responsable de su sistema (n
 correo y teléfono), su permiso por escrito para la prueba, y si es cliente de
 consultoría o sólo usará la plataforma (`POR-8`, `POR-9`).
 
+### `G08` — Segundo factor antes de la primera empresa de plataforma · **Bloquea: convertir una empresa a plataforma** · 🆕 (27 dic 2026)
+
+En una empresa de plataforma, Summit entra sólo con soporte autorizado. ⚠️ **Hay algo que la base
+no puede impedir:** Summit administra las cuentas de su gente. Podría tomar una que no tenga segundo
+factor, crear otra, o usar la primera contraseña del administrador de la empresa. Lo acotan tres
+medidas (el detalle, en `docs/08` §5):
+
+1. **Todo el personal de Summit activa su segundo factor** antes de la primera empresa de plataforma.
+   Para ver quién falta, en el *SQL Editor* (tiene que salir vacío):
+
+```sql
+select u.nombre, u.correo, u.rol
+  from public.usuarios u
+ where u.activo and u.rol <> 'cliente'
+   and not exists (select 1 from auth.mfa_factors f
+                    where f.user_id = u.id and f.status = 'verified');
+```
+
+2. **Cada administrador de una empresa activa el suyo durante el alta**, con la persona presente. Hasta
+   entonces, Summit conoce su contraseña temporal.
+3. **Se le explica a Summit en la sesión 3** (`docs/15` §5).
+
+### `G09` — Aplicar el corte de accesos al convertir · **Bloquea: convertir una empresa a plataforma** · 🆕 (27 dic 2026)
+
+`20261227160000_corte_al_convertir.sql`, la **vigésima octava**. Va después de las otras cuatro de
+`F06·B1` (`20261227120000` a `20261227150000`), y ninguna empresa se convierte antes de aplicarla:
+las que ya fueran de plataforma no se cortan. ✅ No borra datos; reemplaza tres políticas de Storage. Se aplica
+igual que las anteriores.
+
+**Qué hace:** cuando una empresa pasa a plataforma, dejan de servir las contraseñas, sesiones, segundos
+factores y ligas anteriores de su gente. Y en todas las empresas deja una sola forma de subir archivos, la que
+usa la app (`docs/08` §4 y §5). ⚠️ **Esa gente no puede volver a entrar hasta `F06·B2`**, y si la empresa ya tuvo
+administrador no admite otro, ni con una cuenta nueva: **hasta entonces no conviertas ninguna empresa que
+ya tenga cuentas**.
+
+**Antes de aplicarla**, en el *SQL Editor*. Sólo lee. **Tiene que salir vacío**; si sale algo, no la
+apliques y pásame el resultado. Comprueba que `postgres`, el dueño de la función, puede en el esquema
+`auth`: leer y cambiar `users`, leer y borrar en las tablas con `user_id`, poner un trigger en `users`,
+`sessions` y `mfa_factors`, y saltarse el RLS. También que puede leer `storage.objects` y ponerle
+un trigger, y que Storage guarda ahí quién sube cada archivo (`owner_id`).
+
+```sql
+with tablas as (
+  select c.oid, c.relname, c.relrowsecurity
+    from pg_class c
+   where c.relnamespace = 'auth'::regnamespace and c.relkind in ('r','p')
+     and (c.relname = 'users' or exists (select 1 from pg_attribute a
+           where a.attrelid = c.oid and a.attname = 'user_id' and not a.attisdropped))
+)
+select 'auth.' || t.relname || ': falta ' || p as falta
+  from tablas t, unnest(array['SELECT','UPDATE','DELETE','TRIGGER']) p
+ where not has_table_privilege('postgres', t.oid, p)
+   and (p = 'SELECT'
+        or (p = 'UPDATE'  and t.relname = 'users')
+        or (p = 'DELETE'  and t.relname <> 'users')
+        or (p = 'TRIGGER' and t.relname in ('users','sessions','mfa_factors')))
+union all
+select 'no existe auth.' || x from unnest(array['users','sessions','refresh_tokens','mfa_factors','one_time_tokens','identities','flow_state']) x
+ where to_regclass('auth.' || x) is null
+union all
+select 'auth.users no tiene ' || x
+  from unnest(array['encrypted_password','phone','phone_confirmed_at','confirmation_token','recovery_token','reauthentication_token','email_change',
+                    'email_change_token_new','email_change_token_current','email_change_confirm_status','phone_change','phone_change_token']) x
+ where not exists (select 1 from pg_attribute where attrelid = 'auth.users'::regclass and attname = x and not attisdropped)
+union all
+select 'storage.objects: falta ' || p from unnest(array['SELECT','TRIGGER']) p where not has_table_privilege('postgres', 'storage.objects', p)
+union all
+select 'storage.objects no tiene owner_id'
+ where not exists (select 1 from pg_attribute where attrelid = 'storage.objects'::regclass and attname = 'owner_id' and not attisdropped)
+union all
+select 'Storage no guarda quién sube: ninguno de los ' || count(*) || ' archivos trae owner_id'
+  from storage.objects o having count(*) > 0 and count(to_jsonb(o) ->> 'owner_id') = 0
+union all
+select 'postgres no se salta el RLS' where not (select rolbypassrls or rolsuper from pg_roles where rolname = 'postgres')
+union all
+select 'quien corre esto no es postgres, sino ' || current_user where current_user <> 'postgres';
+```
+
+⚠️ **Desde esta migración, si el Storage real no informa `storage.operation`, nadie de Summit puede subir
+archivos**: ni documentos ni evidencias. Por eso, tres pasos más.
+
+**(a) Confírmalo antes de aplicar.** También en el *SQL Editor*, y sólo lee:
+
+```sql
+select (select count(*) from storage.migrations where name in ('operation-function', 'operation-ergonomics')) as versiones,
+       (select coalesce(sum(calls), 0) from extensions.pg_stat_statements
+         where query like '%set_config(''storage.operation''%' and query like '%storage.allow_delete_query%') as veces;
+```
+
+| Sale | Qué significa |
+|---|---|
+| `veces` mayor que 0 | Storage la está informando. **Aplica.** |
+| `veces` 0 y `versiones` 2 | Tu Storage es de una versión que la informa, pero la base no guardó la prueba. Confírmalo con la bitácora de Storage, abajo |
+| `versiones` 0 o 1, y `veces` 0 | **No apliques** y pásame el resultado |
+| Un error | Pásamelo; no apliques todavía |
+
+En la bitácora: *Logs* → *Storage*, abre el renglón de una subida reciente (`POST` a `/object/documentos/…` o
+`/object/evidencias/…`) y busca `operation`. Tiene que decir `storage.object.upload`. Si no lo encuentras, no
+apliques y dímelo.
+
+**(b) Pruébalo en cuanto la apliques**, con tu cuenta `dev` y en una empresa de prueba: sube el archivo de una
+versión de documento y una foto de evidencia, y abre los dos. Si alguno dice *«new row violates row-level
+security policy»*, corre (c). Una foto que no entró sigue en el teléfono: se reintenta desde el panel.
+
+**(c) Para regresar sólo esas tres políticas**, si (b) falla. Lo demás de la migración se queda. ⚠️ Mientras
+estén así, **no conviertas ninguna empresa**, y avísame.
+
+```sql
+begin;
+drop policy documentos_subir on storage.objects;
+create policy documentos_subir on storage.objects for insert to authenticated
+  with check (bucket_id = 'documentos' and public.puedo_editar_org(public.org_de_la_ruta(name)));
+drop policy documentos_reemplazar on storage.objects;
+create policy documentos_reemplazar on storage.objects for update to authenticated
+  using      (bucket_id = 'documentos' and public.puedo_editar_org(public.org_de_la_ruta(name)))
+  with check (bucket_id = 'documentos' and public.puedo_editar_org(public.org_de_la_ruta(name)));
+drop policy evidencias_subir on storage.objects;
+create policy evidencias_subir on storage.objects for insert to authenticated
+  with check (bucket_id = 'evidencias' and public.puedo_editar_org(public.org_de_la_ruta(name)));
+commit;
+```
+
+⚠️ **No conviertas ninguna empresa hasta un día después de aplicarla.** Una liga de subida pedida antes sigue
+viva hasta que vence, y con ella todavía se puede perder un archivo. La documentación de Supabase dice 2 horas para
+las ligas y hasta 24 para las subidas por partes; la vigencia de tu proyecto no la hemos comprobado. La app nunca
+ha pedido ligas de ésas. Si usaste (c), el día se cuenta desde que la lista vuelva a quedar puesta.
+
 ---
 
 # FASE 09 · Plataforma ISO 9001

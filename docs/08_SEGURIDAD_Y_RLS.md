@@ -508,6 +508,21 @@ Supabase, y una función volátil dentro de una política se reevalúa por fila;
 ⚠️ **Quién sube pasa por `puedo_editar_org()`**, igual que en las tablas: el
 papel `lectura` no escribe tampoco en Storage.
 
+⚠️ **Sólo existe una forma de subir: la normal, `.upload()`** [F06·B1, `20261227160000`]. `documentos_subir`,
+`documentos_reemplazar` y `evidencias_subir` piden `storage.operation = 'storage.object.upload'`; vacía o
+desconocida, no pasa. Vale en **todas** las empresas. Con una sesión ya no sirven las ligas de subida
+(`.createSignedUploadUrl()`), las subidas por partes, S3, `.copy()`, `.move()` ni `.update()`. Para reemplazar
+un documento: `.upload()` con `upsert: true`.
+- **Por qué:** varias de esas vías preguntan el permiso al empezar y terminan después sin volver a preguntar, y
+  al fallar Storage puede borrar un archivo que está en uso. Con ellas se podía cambiar o perder un archivo de una
+  empresa ya convertida (§5).
+- **Una función futura que necesite otra vía la abre en esas políticas, a propósito**, con su prueba: la batería
+  falla en cuanto una de ellas funcione.
+- Quien llama no elige la operación: Storage la pone según la ruta que atiende. `service_role` no pasa por las
+  políticas. Leer y borrar no cambian.
+- ⚠️ Si Storage dejara de informarla, **nadie de Summit podría subir archivos**. Cómo confirmarlo y cómo
+  regresar: `docs/09`, `G09`.
+
 ⚠️ **`evidencias` NO tiene política de UPDATE, y es deliberado.** Una evidencia
 no se reemplaza: si la foto salió movida, se sube otra. Que un objeto de
 evidencia cambie de contenido conservando su ruta es exactamente lo que un
@@ -590,8 +605,39 @@ aunque su token siga vivo. No se le abre una política: se escribe una columna o
   autorización, el soporte deja de abrir y se pide otro.
 - **Sin administrador no hay soporte.** Si la empresa se queda sin ningún administrador activo, lo vigente y
   lo pendiente quedan `revocado`, y no se puede pedir otro hasta que haya uno. Reactivarlo no los revive.
-- **Archivos:** con soporte sólo se descargan; no se firman ligas (§4). ⚠️ Una liga firmada **antes** de
-  convertir la empresa sigue abriendo hasta que venza: equivale a un archivo ya descargado, y se acepta.
+- **Archivos:** con soporte sólo se descargan; no se firman ligas (§4).
+- **Ligas de lectura anteriores a convertir:** siguen abriendo hasta que vencen, y se acepta. ⚠️ Enseñan **lo
+  que haya en esa ruta en ese momento**, no lo que había al firmarlas: si el archivo se reemplaza, enseñan el
+  nuevo. Regla: **nunca reutilizar una ruta**; cada archivo lleva la suya, con un uuid, como hoy.
+- **Subidas que se cruzan con la conversión** (`20261227160000`). Desde esta migración nadie puede dejar preparada
+  una subida para terminarla después: sólo existe la normal (§4). Ésa también pregunta al empezar y escribe al
+  final, como `service_role`. Si la empresa se convierte en medio, el trigger `corte_archivos` de
+  `storage.objects` la rechaza por ir a nombre de una persona (`owner_id`): termina antes de la conversión, o se
+  rechaza y lo que había queda idéntico. Al fallar, Storage borra sólo la versión que esa subida estrenó.
+  - ⚠️ **Las ligas de subida pedidas ANTES de aplicar la migración siguen vivas hasta que vencen**, y
+    `corte_archivos` no basta contra ellas: rechaza lo que intenten escribir, pero repetir con una el final de una
+    subida por partes ya terminada hace que Storage borre el archivo. **No se convierte ninguna empresa hasta que
+    venzan** (`docs/09`, `G09`).
+  - Lo que la app escriba con `service_role`, que no lleva `owner_id`, pasa. ⚠️ Quien use esa llave revisa antes
+    el permiso de quien lo pide, y no entrega ligas de subida hechas con ella.
+  - ⚠️ Hoy rechaza también a la gente de la empresa, que en `F06·B1` no usa Storage. Al abrírselo en `F06·B2` se
+    ajusta `impedir_archivo_de_plataforma()`.
+- **Convertir corta los accesos anteriores de su gente** (`20261227160000`). Antes, Summit pudo ponerle contraseña a
+  alguien, entrar con su cuenta o registrar ahí un segundo factor. En la misma transacción, para cada cuenta `cliente`
+  de la empresa, activa o de baja y con cualquier `rol_cliente`:
+  - `cortar_accesos_anteriores()` vacía la contraseña, el teléfono y los códigos de `auth.users`, y borra sesiones,
+    factores, ligas e identidades que no sean la de correo. Las tablas salen del catálogo de `auth`.
+  - La cuenta queda en `accesos_cortados`. Mientras esté ahí y la empresa sea de plataforma, no lee nada (también
+    lo suyo: ficha, avisos y preferencias), y la base rechaza una contraseña, una sesión o un factor nuevos. ⚠️ Es lo
+    que frena **un token ya emitido**: borrar la sesión no lo invalida, y vive hasta que vence.
+  - Si algo falla, la empresa no se convierte. Guardar una que ya era de plataforma no vuelve a cortar.
+  - En la bitácora queda un renglón por cuenta, en la empresa: quién, cuándo y a quién, sin ningún secreto.
+  - ⚠️ **Esa gente se queda sin forma de entrar hasta `F06·B2`**, también quien ya era `administrador`. Y a una
+    cuenta cortada que se nombre primer administrador le pasa igual: nómbralo con una cuenta nueva.
+  - ⚠️ **Una empresa que ya tuvo administrador no admite otro después de convertir, ni con una cuenta nueva.** Por
+    eso, hasta `F06·B2` no se convierte ninguna empresa que ya tenga cuentas.
+  - No alcanza a una cuenta que al convertir no era de la empresa. La del primer administrador se crea después, y su
+    primera contraseña es el límite de abajo.
 - **Antes de convertir una empresa, cierra sus cuestionarios NOM-035 abiertos:** después, nadie de Summit
   puede cerrarlos.
 - **Los cuestionarios NOM-035 quedan fuera del soporte.** Se leen con `cuest_organizaciones()`, no con
@@ -636,10 +682,12 @@ Las reglas:
    - **Una tabla o función nueva la hace fallar hasta sembrarla y declararla** en
      `scripts/verificar_aislamiento.mjs`: a mano, para que un candado roto no cambie también lo esperado.
    - **Las migraciones futuras las cuida `aislamiento.sh`**, que las aplica todas. `correr.sh` prueba la cadena de
-     T33 a T36 y se queda ahí.
+     T33 a T37 y se queda ahí.
    - **Un rechazo cuenta sólo si lo dio el candado que se prueba**: la batería mira el mensaje, no sólo el código.
+   - **Las columnas de persona salen del catálogo**: llevar el nombre de alguien no le abre una fila. Las pocas que sí
+     dan acceso están declaradas con su motivo.
    - **No cubre**, y se prueba a mano: la app compilada (`/api/users/[id]/contrasena`, la suplantación), el cambio
-     de correo con ligas, S3 y Realtime.
+     de correo con ligas y Realtime.
 
 ---
 

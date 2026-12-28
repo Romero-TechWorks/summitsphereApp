@@ -314,6 +314,30 @@ con fecha. En `CLAUDE.md` sólo entra si es una regla.
   señal llegaría con otro `id` y chocaría contra el índice — un rechazo que
   aparece media hora después y sin nadie mirando (§6.1).
 
+### Cuentas de cliente y empresas de plataforma [F06·B1, 28 dic 2026]
+
+Cinco migraciones, de `20261227120000` a `20261227160000`. Las reglas completas, en `docs/08` §4 y §5.
+
+- **El cliente no lee tablas, lee funciones `cliente_*`** con las columnas escritas una por una. Así, una tabla
+  nueva nace cerrada para él. No le abras una política: añade o cambia una función.
+- **Una tabla nueva con `org_id` no recibe sola sus candados.** Si apunta a otra con `org_id`, lleva
+  `zz_misma_empresa`, y la apuntada, `zz_mudanza_candado` y `zz_mudanza`. También su trigger de bitácora. La
+  prueba de aislamiento falla si faltan o si la tabla no se siembra.
+- **Una función de trigger que use `old` puede llevar datos de una empresa a otra** cuando la fila se muda. La
+  prueba fija la lista de las que hay; una nueva la hace fallar hasta revisarla.
+- **Al convertir una empresa se cortan todos los accesos anteriores de su gente.** Summit pudo ponerles una
+  contraseña, dejar una sesión abierta o registrar un segundo factor. Borrar la sesión no basta: el token ya
+  emitido vive hasta vencer, y por eso existe `accesos_cortados`.
+- ⚠️ **En Storage sólo existe la subida normal** (`storage.object.upload`), en todas las empresas. Con una liga
+  de subida o una subida por partes, Storage revisa el permiso al empezar y no al terminar: se podía preparar
+  antes de convertir y usar después.
+- ⚠️ **No intentes vigilar esas subidas al final con un trigger.** Se probó dos veces: ante un error, Storage
+  borra la versión que escribía, que podía ser la que estaba en uso; y si el trigger devuelve `null`, cree que
+  escribió y borra la anterior. En ambos casos el renglón queda y el archivo se pierde. `corte_archivos` sólo
+  cubre la subida normal que se cruza con la conversión, porque ésa estrena versión.
+- **Una política de Storage que mira `storage.operation` es una lista de permitidas**: vacía o desconocida no
+  pasa. Si Storage dejara de informarla, nadie podría subir. Cómo regresarla, en `docs/09`, `G09`.
+
 ## 3 · Sin señal, cola y adjuntos
 
 - **La capa offline ya existe y es obligatoria.** `src/lib/offline/` tiene el
@@ -1137,8 +1161,11 @@ con fecha. En `CLAUDE.md` sólo entra si es una regla.
     salvo si la cuenta ya tiene un factor sin usar. **La temporal se enseña una
     vez** y nunca va a la bitácora.
   - ⚠️ **LA BAJA BLOQUEA LA CUENTA EN `auth` (`ban_duration`)**, no sólo pone
-    `activo = false`: `mis_organizaciones()` no mira `activo`, así que un
-    consultor «dado de baja» seguía viendo sus expedientes. Nombre, rol y
+    `activo = false`: entonces `mis_organizaciones()` no miraba `activo`, y un
+    consultor «dado de baja» seguía viendo sus expedientes. **Desde `F06·B1`**
+    (`20261227120000` y `20261227130000`) sí lo mira: no devuelve nada a una cuenta de baja
+    ni a un `cliente`, y una empresa de plataforma sólo a quien tiene soporte vigente. El
+    bloqueo en `auth` se queda: es el que impide entrar. Nombre, rol y
     certificaciones sí van por la cola.
   - ⚠️ **Los módulos encendidos NO se pintaron**: ninguno de los cuatro existe en
     código (ver §Módulos apagados). Regla 11.

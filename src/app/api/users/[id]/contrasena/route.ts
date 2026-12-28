@@ -58,7 +58,12 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       // Se MEZCLA con lo que ya tiene `user_metadata`; no borra el nombre.
       user_metadata: MARCA_CAMBIO,
     })
-    if (fallo) return error(500, mensajeDeError(fallo))
+    if (fallo) {
+      // La empresa pudo pasar a plataforma después de revisarla: entonces la base rechaza la
+      // contraseña (`impedir_acceso_cortado()`), y aquí se dice por qué.
+      const cortada = await motivoDePlataforma(admin, destino)
+      return cortada ? error(403, cortada) : error(500, mensajeDeError(fallo))
+    }
 
     const bitacora = await anotar(admin, llamante, id, 'UPDATE', `Contraseña temporal nueva para ${destino.correo}`)
 

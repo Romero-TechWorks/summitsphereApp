@@ -177,7 +177,7 @@ Documentación de conjunto en
 |---|---|---|---|
 | `ci.yml` | Busca credenciales en el código, compila, revisa migraciones | Cada PR y push a `main` | ✅ **Sin configurar nada** |
 | `supabase-drift.yml` | Detecta cambios hechos a mano en la base | PR/push a `supabase/` | ✅ Con los secretos de §5 |
-| `rls-check.yml` · `aislamiento` | Revisa la forma de la base real: RLS, políticas y permisos. Sólo lee | PR/push a `supabase/`, `src/app/api/` o `scripts/verificar_aislamiento.mjs` + lunes | ✅ Con `SUPABASE_DB_URL` |
+| `rls-check.yml` · `aislamiento` | Revisa la forma de la base real: RLS, políticas y permisos. Sólo lee | PR/push a `supabase/`, `src/app/api/`, `scripts/verificar_aislamiento.mjs` o al propio flujo + lunes | ✅ Con `SUPABASE_DB_URL` |
 | `rls-check.yml` · `bateria` | Ataca una copia desechable como cada rol: ninguna empresa lee ni escribe en otra | Igual | ✅ **Sin configurar nada** |
 | `backup.yml` | Volcado cifrado a R2, con rotación | Diario 02:00 CDMX | ⏳ Falta Cloudflare R2 |
 | `restore-test.yml` | Restaura el último respaldo en una base desechable | Manual | ⏳ Falta R2 + proyecto de prueba |
@@ -198,8 +198,10 @@ Lo que decide es `next build`.
 
 ### `rls-check.yml` — la regla 1 revisándose sola
 
-Es el workflow propio de este proyecto, el que JDM Built no necesitaba. Comprueba
-contra la base real:
+Es el workflow propio de este proyecto, el que JDM Built no necesitaba. Son dos
+trabajos, y ninguno reemplaza al otro.
+
+**`aislamiento`** revisa la forma de la base real, y sólo lee:
 
 | # | Qué revisa | Si falla |
 |---|---|---|
@@ -208,12 +210,30 @@ contra la base real:
 | 3 | Políticas `UPDATE` sin `WITH CHECK` | ❌ Falla |
 | 4 | Tablas de dominio sin `org_id` | ⚠️ Avisa |
 | 5 | Tablas con RLS y cero políticas | ⚠️ Avisa |
+| 6 | Tablas sin `GRANT` de `SELECT` para `authenticated` | ❌ Falla |
+| 7 | Tablas que dan `TRUNCATE` o `TRIGGER` a un rol de la app | ❌ Falla |
 
 Las tres primeras son fugas de datos entre clientes, no advertencias de estilo.
 La número 3 es exactamente la trampa de
 [`docs/08_SEGURIDAD_Y_RLS.md`](../docs/08_SEGURIDAD_Y_RLS.md) §2: con `USING` pero
 sin `WITH CHECK`, un consultor toma una fila que sí le toca y la reasigna a otra
 organización al editarla.
+
+La 6 no es una fuga: es la app rota, que recibe `permission denied`. Con la 7 se vacía o
+se calla la bitácora sin dejar rastro. ⚠️ **La 7 sale en rojo hasta aplicar en la base real**
+`20261227140000_bitacora_completa.sql` y `20261227150000_sin_permiso_trigger.sql`.
+
+**`bateria`** revisa el comportamiento. No usa secretos ni toca la base real: levanta una
+desechable, aplica las migraciones del repositorio, entra como cada rol e intenta leer y
+escribir en otra empresa. En tu máquina, con Docker, son los mismos dos comandos:
+
+```bash
+bash supabase/pruebas/f06_b1/correr.sh
+bash supabase/pruebas/f06_b1/aislamiento.sh
+```
+
+Si falla, la línea dice qué cuenta, qué intentó, qué se esperaba y qué pasó. Una tabla o una
+función nueva la hace fallar hasta declararla en `scripts/verificar_aislamiento.mjs`.
 
 Los catálogos globales que legítimamente no llevan `org_id` —`normas`,
 `norma_clausulas`, `noms`, `nom_requisitos`, `organizaciones`, `usuarios`,

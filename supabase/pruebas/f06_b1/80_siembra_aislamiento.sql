@@ -52,3 +52,5 @@ insert into public.bitacora_proyecto (org_id, proyecto_id, fecha, titulo, creado
 insert into public.noms (clave, nombre) values ('PRUEBA-suelta', 'NOM suelta');
 insert into public.cursos (nombre) values ('Curso suelto');
 insert into public.normas (clave, nombre) values ('PRUEBA-suelta', 'ISO suelta');
+-- El corte de una conversión. `cli_suelta` no es de ninguna de estas empresas: no la frena.
+insert into public.accesos_cortados (usuario_id, org_id) select prueba.id('cli_suelta'), prueba.id(e) from unnest(array['A','B','D','P']) e;

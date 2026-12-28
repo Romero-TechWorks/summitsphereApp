@@ -49,6 +49,7 @@ on:
   pull_request:
     paths:
       - 'supabase/**'
+      - '.github/workflows/rls-check.yml'
       - 'scripts/verificar_aislamiento.mjs'
       - 'src/app/api/**'
   schedule:

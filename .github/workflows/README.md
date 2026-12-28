@@ -7,7 +7,7 @@ todos existen para que un error no se quede callado.
 |---|---|---|---|
 | `ci.yml` | Busca credenciales en el código, compila y revisa migraciones | Cada PR y cada push a `main` | **Nada** ✅ |
 | `supabase-drift.yml` | Detecta cambios hechos a mano en la base | PR/push que toque `supabase/` | Supabase ✅ |
-| `rls-check.yml` · `aislamiento` | Revisa la forma de la base real: RLS, políticas y permisos. Sólo lee | PR/push a `supabase/`, a `src/app/api/` o a la batería + lunes | Supabase ✅ |
+| `rls-check.yml` · `aislamiento` | Revisa la forma de la base real: RLS, políticas y permisos. Sólo lee | PR/push a `supabase/`, a `src/app/api/`, a la batería o al propio flujo + lunes | Supabase ✅ |
 | `rls-check.yml` · `bateria` | Ataca una copia desechable como cada rol: ninguna empresa lee ni escribe en otra | Igual | **Nada** ✅ |
 | `backup.yml` | Respalda la base cifrada a R2 | Diario 02:00 CDMX | **Cloudflare R2** ⏳ |
 | `restore-test.yml` | Restaura el último respaldo en una base de prueba | Manual, día 1 de cada mes | R2 + proyecto desechable ⏳ |
