@@ -597,6 +597,18 @@ una sesión) y **excluida del matcher** junto con el `fallback-*.js` que genera 
 build — que lo carga el propio `sw.js` con `importScripts`, así que si el guard lo
 redirigiera fallaría la instalación entera del service worker.
 
+⚠️ **La app no se recarga al volver la red** [F06·B5]: `reloadOnOnline: false` en
+`next.config.mjs`. El plugin lo trae encendido y hacía `location.reload()` con cada
+`online`. En una planta la señal va y viene, y cada vuelta borraba lo que no está en
+disco: un formulario a medias y las páginas ya cargadas de la bitácora. Para ponerse
+al día no hace falta: `sync.ts` vacía la cola y React Query vuelve a pedir las listas
+con más de cinco minutos (`staleTime`), los dos con el mismo evento `online`.
+**La única excepción es la pantalla de respaldo**: no monta nada de eso ni tiene nada
+que perder, así que se recarga ella misma (`src/app/~offline/RecargaAlVolver.tsx`). Se
+abre la pantalla que se había pedido, y ésa vacía la cola. Recarga una vez por evento
+`online`, sin temporizador: si la red vuelve sin internet, cae otra vez en el respaldo
+y espera al siguiente evento, o a que se toque «Volver al inicio».
+
 ⚠️ **Y nada de esto existe fuera de contexto seguro.** Un service worker sólo se
 registra en `https://` o `localhost`. Desde el teléfono, contra
 `http://192.168.x.x:3000`, no hay worker: ni caché de pantallas, ni pantalla de

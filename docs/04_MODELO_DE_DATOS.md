@@ -122,6 +122,18 @@ Trigger genérico `registrar_bitacora()`, enganchado a cada tabla de dominio. De
 - **Fuera, a propósito:** las respuestas, códigos, participantes y definiciones de los cuestionarios (anonimato);
   `bitacora_proyecto` y `hallazgos_historial` (ya son bitácora); `notificaciones` y `preferencias_tablero`.
 
+**Para leerla, `bitacora_legible()`** [F06·B5] (`20261228120000_bitacora_legible.sql`): 50 renglones por página,
+hacia atrás por `id`, con filtros de empresa, persona, tablas y días de Ciudad de México. Devuelve los campos que
+cambiaron, no la fila; en altas y bajas, lo que identifica al registro.
+
+- ⚠️ **Una tabla nueva con trigger de bitácora, o una columna nueva, se añade en dos sitios:** `c_campos`, en esa
+  función, y `src/lib/bitacora/` (`tablas.ts`, `campos.ts`). Mientras no esté, se dice que cambió, sin su valor.
+  La prueba del traductor falla si falta la tabla; la de `supabase/pruebas/f06_b5/`, si falta decidir la columna.
+- **El borrado de una empresa no se puede leer desde la app**: su renglón lleva la `org_id` de una empresa que ya
+  no está en `mis_organizaciones()`. El renglón existe; sólo se ve desde la consola SQL.
+- No devuelve todo lo que la política deja leer: qué aparta, en `docs/08` §2.1, «Lo que no se borra NUNCA».
+- Índice nuevo `audit_logs_creado_en_idx`, para las fechas viejas. Los demás filtros ya tenían el suyo.
+
 ## `notificaciones`
 
 | Columna | Tipo | Nota |
@@ -173,6 +185,8 @@ proteger_rol_usuario()    -- trigger, sólo un socio cambia `rol` y `activo`; un
 soy_interno()             -- boolean, STABLE: cuenta activa y rol distinto de `cliente`  [F06·B1]
 crear_perfil_usuario()    -- trigger en auth.users → public.usuarios
 registrar_inicio_sesion() -- RPC, la llama /login
+bitacora_legible()        -- RPC de /admin?tab=bitacora: SECURITY INVOKER y sólo para un socio  [F06·B5]
+cuentas_de_plataforma()   -- la usa bitacora_legible() para apartar lo propio de esas cuentas; sólo contesta a un socio  [F06·B5]
 ```
 
 ⚠️ **`impedir_cambios_bitacora()` no es redundante con el RLS.** Las políticas no

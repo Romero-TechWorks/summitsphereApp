@@ -17,6 +17,17 @@ const withPWA = withPWAInit({
   cacheOnFrontEndNav: true,
   aggressiveFrontEndNavCaching: true,
 
+  // Que la app NO se recargue al volver la señal [F06·B5]. El plugin lo trae
+  // encendido: con cada `online` hacía `location.reload()`. En una planta la red
+  // va y viene, y cada vuelta borraba lo que no está en disco: un hallazgo a medio
+  // escribir y las páginas ya cargadas de la bitácora.
+  //
+  // No hace falta para ponerse al día: la cola la vacía `src/lib/offline/sync.ts`
+  // y las listas vencidas las vuelve a pedir React Query, los dos con `online`.
+  // ⚠️ La única que se recarga es `/~offline`, que no monta ninguno de los dos: lo
+  // hace ella misma, en `src/app/~offline/RecargaAlVolver.tsx`.
+  reloadOnOnline: false,
+
   // ⚠️ CRÍTICO: sin esta línea, el `runtimeCaching` de abajo **reemplaza** la
   // lista por defecto del plugin en vez de sumarse a ella. Y esa lista por
   // defecto es justo la que cachea los documentos HTML, las peticiones RSC del

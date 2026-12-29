@@ -31,9 +31,10 @@
 #    soporte, bitácora y carreras.
 #
 #   ⚠️ Sin ningún secreto, y así se queda: no conoce la base real.
-#   En local son los mismos dos comandos, desde la raíz del repositorio:
+#   En local son los mismos tres comandos, desde la raíz del repositorio:
 #     bash supabase/pruebas/f06_b1/correr.sh
 #     bash supabase/pruebas/f06_b1/aislamiento.sh
+#     bash supabase/pruebas/f06_b5/correr.sh
 # ============================================================================
 
 name: Auditoría de aislamiento (RLS)
@@ -237,7 +238,7 @@ jobs:
 
   # ⚠️ Sin secretos: no agregues ninguno, ni un `env:` que los lea. Todo lo que
   # necesita se inventa en la corrida y se borra con ella. Las versiones de las
-  # imágenes están fijas en los dos guiones, no aquí: así son las de local.
+  # imágenes están fijas en los guiones, no aquí: así son las de local.
   bateria:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -260,3 +261,7 @@ jobs:
       - name: Ataques con servicios reales, por la API
         if: ${{ !cancelled() }}
         run: bash supabase/pruebas/f06_b1/aislamiento.sh
+
+      - name: Lo que enseña y lo que calla la bitácora
+        if: ${{ !cancelled() }}
+        run: bash supabase/pruebas/f06_b5/correr.sh

@@ -690,8 +690,17 @@ de baja a su gente.
 - **Usuarios**: alta, roles, **asignación a organizaciones** (que es lo que
   decide quién ve qué), reseteo de contraseña.
 - **Bitácora**: `audit_logs` traducida a lenguaje natural. *"Ana cambió el estado
-  del hallazgo AUD-2026-014/H-03 de abierto a en acción, el 14 de marzo a las
-  10:32."*
+  del hallazgo AUD-2026-014/H-03 de Abierto a En acción."* `[F06·B5]`
+  - **Sólo la ve el socio.** Va por día, del más nuevo al más viejo, de 50 en 50; «Ver detalle» abre los campos que
+    cambiaron, y «Abrir» lleva al registro si tiene pantalla.
+  - Se filtra por cliente, persona, qué y fechas, y los filtros quedan en la dirección. Las mediciones y los
+    inicios de sesión se piden con una casilla.
+  - La hora es la de **llegada a la base**, en Ciudad de México: lo capturado sin señal pudo hacerse antes.
+  - Del logotipo, el texto de un documento, la CURP o un cuestionario se dice que cambió, no qué decía.
+  - El alta, la baja y la reactivación de una cuenta dejan renglones de la app y de la base: salen en una línea.
+  - No sale lo de las cuentas de pruebas, ni los inicios de sesión y cambios propios de un cliente de plataforma. Lo que
+    Summit hace con esas cuentas, sí.
+  - Necesita conexión: no se guarda en el aparato.
 - **Configuración**: datos de la firma, módulos encendidos, plazos por defecto por
   tipo de hallazgo, plantillas.
 

@@ -1295,7 +1295,7 @@ select u.nombre, u.correo, u.rol
 
 ### `G09` — Aplicar el corte de accesos al convertir · **Bloquea: convertir una empresa a plataforma** · ✅ aplicada (28 dic 2026)
 
-> Falta anotar la prueba (b). La espera de un día y lo que sigue bloqueado hasta `F06·B2` siguen vigentes.
+> ✅ La prueba (b) pasó el 28 dic 2026: con `dev` se subió un documento y una foto. La espera de un día y lo que sigue bloqueado hasta `F06·B2` siguen vigentes.
 
 `20261227160000_corte_al_convertir.sql`, la **vigésima octava**. Va después de las otras cuatro de
 `F06·B1` (`20261227120000` a `20261227150000`), y ninguna empresa se convierte antes de aplicarla:
@@ -1399,6 +1399,11 @@ commit;
 viva hasta que vence, y con ella todavía se puede perder un archivo. La documentación de Supabase dice 2 horas para
 las ligas y hasta 24 para las subidas por partes; la vigencia de tu proyecto no la hemos comprobado. La app nunca
 ha pedido ligas de ésas. Si usaste (c), el día se cuenta desde que la lista vuelva a quedar puesta.
+
+### `G10` — Aplicar la bitácora legible · **Bloquea: desplegar *Admin → Bitácora*** · 🆕 (28 dic 2026)
+
+`20261228120000_bitacora_legible.sql`, la **vigésima novena**. ✅ No borra ni cambia datos: añade dos funciones de
+lectura y un índice. Se aplica **antes** de desplegar; sin ella, la pestaña da error. La app anterior funciona igual con ella.
 
 ---
 

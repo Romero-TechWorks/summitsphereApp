@@ -9,19 +9,21 @@ import Pestanas, { usePestana, type Pestana } from '@/components/ui/Pestanas'
 import Aviso from '@/components/ui/Aviso'
 import FormularioContrasena from '@/components/cuenta/FormularioContrasena'
 import PanelAvisos from './PanelAvisos'
+import PanelBitacoraFirma from './PanelBitacoraFirma'
 import PanelConfiguracion from './PanelConfiguracion'
 import PanelUsuarios from './PanelUsuarios'
 
 /**
  * `/admin` — lo de la firma y lo de tu cuenta.
  *
- * ⚠️ **Usuarios sólo se pinta para un socio.** La base ya se lo impide a los
- * demás —las rutas de `/api/users` y `proteger_rol_usuario()`—, pero una
- * pestaña que sólo sabe fallar es peor que no tenerla. Configuración sí la ve
- * cualquiera, en lectura: el plazo que aplica la firma le sirve a un auditor.
+ * ⚠️ **Usuarios y Bitácora sólo se pintan para un socio.** La base ya se lo impide
+ * a los demás —las rutas de `/api/users`, `proteger_rol_usuario()` y
+ * `bitacora_legible()`—, pero una pestaña que sólo sabe fallar es peor que no
+ * tenerla. Configuración sí la ve cualquiera, en lectura: el plazo que aplica la
+ * firma le sirve a un auditor.
  *
- * Metas, finanzas, facturación y bitácora siguen siendo Fase 06, y se dice
- * abajo en vez de esconderlo.
+ * Metas, finanzas y facturación siguen pendientes, y se dice abajo en vez de
+ * esconderlo.
  */
 export default function PantallaAdmin() {
   const { data: usuario } = useQuery({
@@ -33,7 +35,7 @@ export default function PantallaAdmin() {
   const pestanas: readonly Pestana[] = [
     { clave: 'avisos', etiqueta: 'Avisos' },
     { clave: 'config', etiqueta: 'Configuración' },
-    ...(esSocio ? [{ clave: 'usuarios', etiqueta: 'Usuarios' }] : []),
+    ...(esSocio ? [{ clave: 'usuarios', etiqueta: 'Usuarios' }, { clave: 'bitacora', etiqueta: 'Bitácora' }] : []),
     { clave: 'cuenta', etiqueta: 'Mi cuenta' },
   ]
   const activa = usePestana(pestanas)
@@ -50,11 +52,12 @@ export default function PantallaAdmin() {
       {activa === 'avisos' && <PanelAvisos />}
       {activa === 'config' && <PanelConfiguracion />}
       {activa === 'usuarios' && esSocio && <PanelUsuarios />}
+      {activa === 'bitacora' && esSocio && <PanelBitacoraFirma />}
       {activa === 'cuenta' && <MiCuenta correo={usuario?.correo ?? null} />}
 
       <div style={{ marginTop: 28 }}>
         <Aviso tono="info">
-          <strong>Metas, finanzas, facturación y bitácora</strong> llegan con el resto de la Fase 06.
+          <strong>Metas, finanzas y facturación</strong> llegan con el resto de la Fase 06.
         </Aviso>
       </div>
     </div>

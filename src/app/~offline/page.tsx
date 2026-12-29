@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { RecargaAlVolver } from './RecargaAlVolver'
 
 /**
  * La pantalla de respaldo sin conexión.
@@ -19,6 +20,8 @@ import type { Metadata } from 'next'
  * consultas. Y va excluida del matcher de `src/proxy.ts` — si el guard la
  * redirigiera a `/login`, el worker precachearía esa redirección y la pantalla
  * de respaldo sería la de entrar.
+ *
+ * Es la única pantalla que se recarga al volver la señal: `RecargaAlVolver`.
  */
 
 export const metadata: Metadata = {
@@ -38,6 +41,7 @@ export default function SinConexion() {
         color: 'var(--nav-texto)',
       }}
     >
+      <RecargaAlVolver />
       <div style={{ maxWidth: 420, width: '100%' }}>
         <p
           style={{

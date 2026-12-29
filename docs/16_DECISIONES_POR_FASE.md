@@ -355,6 +355,12 @@ Cinco migraciones, de `20261227120000` a `20261227160000`. Las reglas completas,
   salvo, y en campo se lee como que la app perdió el trabajo. Va fuera de
   `(dashboard)` y **excluida del matcher**, igual que `fallback-*.js`.
 
+- ⚠️ **La app no se recarga al volver la señal** [F06·B5, 28 dic 2026, decisión del dueño]. `next-pwa` trae
+  `reloadOnOnline` encendido: con cada `online` recargaba la página y **borraba un hallazgo a medio escribir**
+  (medido con build de producción; con `next dev` no se ve). Va en `false` en `next.config.mjs`. La cola y las
+  listas no dependían de eso. **La pantalla de respaldo sí**: no monta la sincronía, y lo encolado no salía hasta
+  tocar «Volver al inicio». Por eso ella sola se recarga (`src/app/~offline/RecargaAlVolver.tsx`).
+
 - **La cola de adjuntos son DOS colas, y el reparto importa** [F02·B2b]: **la
   fila** de `adjuntos` va por el `outbox` normal —así conserva su orden respecto
   a las demás escrituras— y **el binario** por la cola propia de
@@ -1133,6 +1139,15 @@ Cinco migraciones, de `20261227120000` a `20261227160000`. Las reglas completas,
 > ⚠️ **Los dos últimos puntos ya no mandan** (26 dic 2026). La Fase 06 se replanteó: cuentas en vez de
 > portal por enlace, `F06·B1` se construye con las propuestas de `docs/15` §3, y lo comercial y las
 > finanzas están pospuestos. Lo vigente está en [`02_PLAN_DE_FASES.md`](02_PLAN_DE_FASES.md).
+
+- **La bitácora legible** [F06·B5, 28 dic 2026]. `bitacora_legible()` y `src/lib/bitacora/`. Lo que se rompe sin saberlo:
+  - **Es una lista blanca de campos** (`c_campos`). Una tabla o columna nueva sale sin su valor hasta sumarla ahí,
+    con una migración, y en el traductor.
+  - **No enseña lo de cuentas `dev` ni la actividad propia de los clientes de plataforma** (decisión del dueño); sí
+    lo que Summit hace con esas cuentas. En `audit_logs` está todo. La marca `dev` que cuenta es la de hoy: ponérsela
+    a alguien que trabajó con clientes reales esconde también lo que hizo antes.
+  - **No se guarda en el teléfono**: `persistencia.ts` la excluye. Junta movimientos de todos los clientes.
+  - Un renglón con `org_id` distinto en `antes` y `despues` es una mudanza del formato viejo: el lado ajeno se descarta.
 
 - ✅ **`F06·B3` EMPEZÓ POR CONFIGURACIÓN Y USUARIOS** (23 sep 2026), **sin
   migración**: `config_firma` y `usuarios` ya tenían todo. `lint` y `build` en

@@ -1580,7 +1580,10 @@ proyectos, documentos, hallazgos, acciones y obligaciones. Por **prefijo**
   ninguno de los cuatro existe en el código todavía, y cuatro casillas que no
   encienden nada son un interruptor muerto (regla 11). Cada casilla llega con
   su módulo.
-- **Bitácora**: la consulta de `audit_logs` en lenguaje natural.
+- **Bitácora** 🔨 *construida el 28 dic 2026; falta aplicar `20261228120000_bitacora_legible.sql`*:
+  `/admin?tab=bitacora`, **sólo el socio**. La base devuelve lo que cambió con `bitacora_legible()` y
+  `src/lib/bitacora/` lo dice en una frase. Mediciones e inicios de sesión, ocultos de entrada (`BIT-1`). No se
+  guarda en el teléfono: sin señal lo dice. Fuera: exportar y abrirla a otros roles (`BIT-2`).
 
 ### Criterio de cierre — Fase 06
 
