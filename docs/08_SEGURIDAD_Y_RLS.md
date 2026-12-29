@@ -574,7 +574,7 @@ evidencia de auditoría de plantas industriales.
 
 ⚠️ **Cambió el 26 dic 2026.** El portal público por enlace `/portal/[token]` no se
 construye: cada persona de la empresa entra con su cuenta. ⚠️ **No se da ninguna cuenta
-con rol `cliente` hasta cerrar `F06·B1` completo.**
+con rol `cliente` hasta que `F06·B2` tenga su pantalla y sus requisitos previos.**
 
 **El cliente no lee tablas: lee funciones** [F06·B1, 27 dic 2026]. `mis_organizaciones()`,
 `puedo_editar_org()` y `cuest_soy_lector_gr1()` exigen `soy_interno()` —cuenta activa y rol

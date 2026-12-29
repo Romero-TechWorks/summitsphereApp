@@ -361,106 +361,27 @@ hallazgo sigue sin poder borrarse ni con la llave de servicio.
 
 ### `B00b` — Aplicar la migración de tareas y depuración · **Bloquea: B5 y B6** ✅ **HECHA** 
 
-La segunda migración de la fase (`20260821220000_tareas_y_depuracion.sql`): crea
-`tareas_etapa` y abre el borrado de organizaciones y proyectos para el socio.
-Mismos pasos que `B00`, desde la terminal de WSL:
-
-```bash
-npx supabase db push
-npx supabase gen types typescript --linked > /tmp/database.ts && mv /tmp/database.ts src/types/database.ts
-git diff --stat src/types/database.ts
-```
-
-Sin ella, la pestaña de tareas de un proyecto falla contra la base y el botón de
-eliminar devuelve *«la operación no tocó ninguna fila»* — que es el RLS
-rechazando en silencio, exactamente como está descrito en las trampas heredadas.
+`20260821220000_tareas_y_depuracion.sql`: `tareas_etapa` y el borrado de organizaciones y proyectos para el socio.
 
 ---
 
 ### `B00` — Aplicar la migración de la cartera · ✅ **HECHA** (21 ago 2026)
 
-Aplicada y verificada: `npx supabase migration list --linked` da las cinco
-migraciones con `local = remote`, y los tipos regenerados salieron **idénticos**
-a los del repositorio. **Lo que sigue queda como referencia** para la próxima
-migración, que la hay en cada fase.
+`20260821180000_cartera_y_proyectos.sql`. **Queda como referencia de cómo se aplica una migración:**
 
-El código de una fase espera tablas que todavía no existen en tu base. La
-migración se escribe y se prueba en el repositorio; aplicarla es tuyo, como todo
-lo que sale hacia fuera.
+1. En Supabase, confirma que hay un respaldo reciente.
+2. Desde la terminal de Linux (nunca mezcles `npm` de Windows sobre esta carpeta: rompe `node_modules`):
 
 ```bash
-# 1. Sube el esquema nuevo a Supabase
 npx supabase db push
-
-# 2. Vuelve a generar los tipos de TypeScript desde la base ya actualizada.
-#    En DOS pasos, a propósito — ver el aviso de abajo.
-npx supabase gen types typescript --linked > /tmp/database.ts && \
-  mv /tmp/database.ts src/types/database.ts
-
-# 3. Comprueba si la base dice algo distinto de lo que dice el repositorio
-git diff --stat src/types/database.ts
 ```
 
-⚠️ **Esto se corre desde la terminal de WSL** (Debian), que es donde vive el
-entorno de este proyecto: ahí `npx supabase` ya está instalado y el proyecto ya
-está enlazado, con su token guardado. Si el comando responde *"no se reconoce
-mv"*, no estás en WSL sino en CMD — abre la terminal correcta antes que buscar
-otro comando.
+3. Antes de confirmar, la lista debe tener **sólo** las migraciones que toca. Si aparece otra, cancela.
+4. Primero la migración, después el despliegue del código que la usa.
 
-⚠️ **Y NO mezcles npm entre Windows y WSL sobre esta carpeta.** `node_modules`
-tiene binarios nativos compilados para Linux —el CLI de Supabase, `sharp`,
-`esbuild`, el compilador de Next—; un `npm install` desde PowerShell los
-sustituye por los de Windows y el siguiente `npm run build` en WSL falla con
-errores que no se parecen a su causa. Salir de ahí obliga a borrar `node_modules`
-y reinstalar desde un solo lado.
-
-Si aun así hace falta correrlo desde Windows, el paso 2 cambia — `mv` no existe
-en CMD:
-
-```bat
-:: CMD
-npx supabase gen types typescript --linked > tipos.tmp && move /Y tipos.tmp src\types\database.ts
-```
-
-```powershell
-# PowerShell
-npx supabase gen types typescript --linked | Set-Content -Encoding utf8 tipos.tmp
-Move-Item -Force tipos.tmp src\types\database.ts
-```
-
-⚠️ **En PowerShell, `>` no.** La versión que trae Windows (5.1) escribe el
-archivo en UTF-16: el `database.ts` queda ilegible para las herramientas y el
-`git diff` sale entero en rojo aunque no haya cambiado nada. `Set-Content
--Encoding utf8` lo evita.
-
-⚠️ **`gen types` escribe a la pantalla, no a un archivo.** Si lo corres sin el
-`>` te imprime miles de líneas de TypeScript en la terminal y no cambia nada. Eso
-es normal, no es un error.
-
-⚠️ **Y por eso va en dos pasos:** `comando > archivo` **vacía el archivo antes de
-ejecutar el comando**. Si `gen types` falla a media faena —sesión caducada,
-proyecto sin enlazar, un corte de red— te quedas con un `database.ts` vacío, y a
-partir de ahí no compila nada con un error que no se parece a su causa. Con el
-archivo temporal, si falla, el bueno sigue en su sitio.
-
-⚠️ **El paso 2 no es opcional ni cosmético.** `src/types/database.ts` se escribió
-a mano para poder programar contra tablas que aún no estaban aplicadas; el
-generador es la única fuente de verdad. Si al regenerarlo aparece un `git diff`,
-gana lo generado — y avísalo, porque significa que la base y el repositorio no
-dicen lo mismo.
-
-Si te pide iniciar sesión o dice *"Cannot find project ref"*, falta enlazar el
-proyecto: `npx supabase login` y después
-`npx supabase link --project-ref <el ref de tu proyecto>`.
-
-⚠️ **Esto no cambia lo que hay en línea.** La app desplegada en Vercel sigue
-siendo el código del último `push`: la base ya tiene las tablas, pero las
-pantallas nuevas no llegan hasta que subas el código. `A09` —el redespliegue— es
-sólo para las variables de entorno, no para el esquema.
-
-Qué crea: `sitios`, `contactos`, `proyectos`, `proyecto_normas`,
-`proyecto_sitios`, `bitacora_proyecto`, `normas` y `norma_clausulas` — estas dos
-últimas **vacías**, que se llenan subiendo tu `.md` (ver `C01`).
+- Si dice *«Cannot find project ref»*: `npx supabase login` y `npx supabase link --project-ref <el ref de tu proyecto>`.
+- ⚠️ No regeneres `src/types/database.ts` con `--linked`: sale en otro formato y rompe el build (`CR00`). Se genera contra
+  el Supabase local y ya viene en el commit.
 
 ### `B01` — Cargar tu cartera real · → **movida a [`11_TAREAS_DEL_CLIENTE.md`](11_TAREAS_DEL_CLIENTE.md) · Pasos 1 a 3** (25 ago 2026)
 
@@ -477,6 +398,7 @@ hoy se marca como parte de la demostración y pasa al lado de pruebas, así que 
 partición del cliente arranca con `normas` vacía. Son diez minutos: el archivo
 `.md` es de la firma y vive fuera del repositorio. El porqué, en `A10`.
 
+```markdown
 # ISO 9001:2015 — Sistemas de gestión de la calidad
 
 ## 1 Objeto y campo de aplicación [no auditable]
@@ -509,51 +431,7 @@ El resumen de esta cláusula.
 
 ### `C00` — Aplicar las dos migraciones de la fase · **Bloquea: TODA la Fase 02** ✅ **HECHA** 
 
-⚠️ **Van en este orden, y `B00b` tiene que estar aplicada antes.** La segunda
-amplía funciones que nacen en la migración de tareas.
-
-```bash
-# 1. El esquema del dominio: documentos, versiones, adjuntos, requisitos,
-#    procesos, riesgos, indicadores y mediciones. Y amplía puedo_borrar_org()
-#    para que una organización con documentos ya no se pueda borrar.
-npx supabase db push
-
-# 2. Los tipos, en DOS pasos —el redireccionamiento directo trunca el archivo
-#    si el comando falla a media escritura.
-npx supabase gen types typescript --linked > /tmp/database.ts && mv /tmp/database.ts src/types/database.ts
-
-# 3. Comparar con lo que dice el repositorio. Si sale distinto, MANDA LO GENERADO.
-git diff --stat src/types/database.ts
-```
-
-**Son dos archivos y van separados a propósito:**
-
-| Migración | Qué hace |
-|---|---|
-| `20260822120000_sistemas_de_gestion.sql` | El esquema completo de la fase |
-| `20260822120100_storage_documentos_y_evidencias.sql` | Los buckets `documentos` y `evidencias` y sus políticas |
-
-⚠️ **Por qué separadas:** la segunda escribe políticas sobre `storage.objects`,
-que es un esquema de Supabase y no nuestro. Según cómo esté configurado el
-proyecto puede fallar por permisos, y dentro de la migración grande se llevaría
-por delante el esquema entero de la fase. Si la segunda falla, el dominio ya está
-aplicado y los buckets se crean a mano (`C03` y `C04`) — sólo faltarían las
-políticas, y ahí sí avísame.
-
-⚠️ `src/types/database.ts` ya trae los tipos de esta fase **escritos a mano** con
-la forma del generador, para que el código compile antes de que apliques nada. Al
-aplicarla se regeneran de verdad; **manda lo generado**, no lo que hay.
-
-**Las dos migraciones se probaron enteras antes de dártelas** (22 ago 2026), en un
-Postgres 17 desechable con las seis anteriores aplicadas en orden. Pasaron 17
-comprobaciones de comportamiento: la herencia de `org_id`, el sello de la firma de
-aprobación, que aprobar una versión jubile a la anterior, que una versión aprobada
-no se deje editar, que un `no aplica` sin justificación se rechace, que una tarea
-con evidencia obligatoria no se pueda dar por hecha sin adjunto, y que una
-organización con documentos ya no se pueda borrar. Y los tipos generados desde ese
-esquema salieron **idénticos** a los del repositorio. Eso no sustituye a aplicarla
-—tu base tiene datos y la mía estaba vacía—, pero sí quiere decir que no vas a
-encontrarte un error de sintaxis a media aplicación.
+`20260822120000_sistemas_de_gestion.sql` y `20260822120100_storage_documentos_y_evidencias.sql`: el esquema de la fase y sus dos buckets privados. Van separadas porque la segunda toca `storage.objects`, que no es nuestro.
 
 ### `C01` — Validar el árbol de cláusulas · → **movida a [`11_TAREAS_DEL_CLIENTE.md`](11_TAREAS_DEL_CLIENTE.md) · Paso 4**
 
@@ -595,90 +473,11 @@ pasada estando sin señal, no. La app lo dice en pantalla.
 
 ### `D00` — Aplicar la migración de la fase · **Bloquea: TODA la Fase 03** ✅ **HECHA** 
 
-⚠️ **Va después de `C00`.** Amplía `puedo_borrar_org()`, `puedo_borrar_proyecto()`
-y `heredar_org_del_adjunto()`, y añade la columna `hallazgo_id` a `adjuntos` —
-las cuatro nacen en la migración de la Fase 02.
-
-```bash
-# 1. El esquema completo de la fase: programa, auditorías, alcance, equipo,
-#    agenda, lista de verificación, hallazgos y su historial. Más la RPC
-#    generar_lista_verificacion() y los dos candados de la regla 13.
-npx supabase db push
-
-# 2. Los tipos, en DOS pasos —el redireccionamiento directo trunca el archivo
-#    si el comando falla a media escritura.
-npx supabase gen types typescript --linked > /tmp/database.ts && mv /tmp/database.ts src/types/database.ts
-
-# 3. Comparar con lo que dice el repositorio. Si sale distinto, MANDA LO GENERADO.
-git diff --stat src/types/database.ts
-```
-
-**Es un solo archivo**: `20260824120000_auditorias_y_hallazgos.sql`. No hay una
-segunda de Storage — el bucket `evidencias` ya se creó con los adjuntos en `C00`,
-y las fotos de campo van ahí.
-
-⚠️ **Esta migración QUITA permisos, y es a propósito.** Al final revoca el DELETE
-de `hallazgos` y `auditorias`, y el INSERT/UPDATE/DELETE de `hallazgos_historial`,
-a `anon`, `authenticated` **y `service_role`**. No es una restricción de más: sin
-política de DELETE se detiene a `authenticated` y a nadie más, porque
-`service_role` **se salta el RLS**. Es el mismo par de candados que ya protege a
-`audit_logs` —quitar el permiso y un trigger que grita—, y por el mismo motivo:
-en una firma de auditoría que un hallazgo no se pueda destruir no es higiene, es
-el producto (CLAUDE.md regla 13).
-
-**La migración se probó entera antes de dártela** (24 ago 2026), en un Postgres 17
-desechable con las siete anteriores aplicadas en orden. Pasaron **42
-comprobaciones de comportamiento**. Las que más importan:
-
-- El folio `AUD-2026-001` lo asigna la base, el consecutivo avanza y **cruza
-  organizaciones** —es el consecutivo de la firma—, y un folio ya puesto no se
-  recalcula.
-- **Dos auditores sin señal levantan el mismo `H-01` y la base RENUMERA en vez de
-  rechazar.** Ésta es la que salva los 30 hallazgos del criterio de cierre.
-- `generar_lista_verificacion()` toma sólo las cláusulas **hoja** auditables y
-  activas, es idempotente y **no pisa lo ya evaluado**.
-- Un hallazgo sin cláusula, con la evidencia en blanco o anulado sin motivo se
-  rechaza.
-- El historial lo escribe la base, una fila por campo que cambió, con su motivo y
-  con quién lo hizo.
-- **Ni `authenticated` ni el socio ni `service_role` borran un hallazgo o una
-  auditoría, ni reescriben el historial.**
-- Una organización o un proyecto con auditorías ya no se borra.
-
-Eso no sustituye a aplicarla —tu base tiene datos y la mía estaba vacía—, pero sí
-quiere decir que no vas a encontrarte un error de sintaxis a media aplicación.
+`20260824120000_auditorias_y_hallazgos.sql`. ⚠️ Quita a propósito el permiso de borrar hallazgos y auditorías, y de tocar su historial, **también a `service_role`** (regla 13).
 
 ### `D04` — Aplicar la migración de la evidencia de campo · **Bloquea: el recorrido en planta** ✅ **HECHA** 
 
-⚠️ **Va después de `D00`.** Le pone una clave foránea a `auditoria_items`, que
-nace ahí.
-
-```bash
-npx supabase db push
-npx supabase gen types typescript --linked > /tmp/database.ts && mv /tmp/database.ts src/types/database.ts
-git diff --stat src/types/database.ts
-```
-
-Un solo archivo: `20260824180000_evidencia_de_campo.sql`. Es corta y hace dos
-cosas:
-
-1. **`adjuntos.item_id`** — la foto y la nota dictada de un punto de la lista de
-   verificación. Sin ella, la pantalla de recorrido no puede guardar una foto
-   tomada antes de decidir el veredicto, ni la de un `conforme`, ni el audio de
-   una nota.
-2. **Un punto con evidencia ya no se quita de la lista.** ⚠️ Esto cierra un
-   agujero: un `on delete cascade` **se salta el RLS**. La política de `adjuntos`
-   sólo deja borrar evidencia a un socio, pero quitar un punto lo puede hacer
-   cualquier editor — y el cascade se habría llevado sus fotos por delante en
-   silencio, sin pasar por esa política.
-
-**Se probó entera antes de dártela** (24 ago 2026), aplicando las nueve en orden
-sobre un Postgres 17 desechable: **53 comprobaciones**, las 42 de `D00` más 11
-nuevas. Las que importan: la foto de un punto hereda la organización del punto y
-no la que manda el cliente; con hallazgo y punto a la vez **manda el hallazgo**
-—es el campo más específico—; un punto con evidencia devuelve **cero filas** al
-intentar borrarlo y sus fotos siguen ahí; uno en blanco sí se quita; y el
-recorrido guarda **la hora del auditor**, no la del servidor.
+`20260824180000_evidencia_de_campo.sql`: fotos y notas por punto de la lista. Un punto con evidencia ya no se quita.
 
 ### `D01` — Entregar el formato de informe de auditoría · ✅ **HECHA** (30 ago 2026)
 
@@ -708,26 +507,7 @@ ellos, mándalo y se reemplaza.
 
 ### `D05` — Aplicar la migración del informe · ✅ **HECHA** (30 ago 2026)
 
-`20260830120000_informe_de_auditoria.sql`. Es la más pequeña de todas: añade la
-columna `auditorias.objetivo` y un trigger que fecha la emisión del informe en el
-servidor.
-
-**Por qué hacía falta.** Los dos formatos de la firma abren con «Objetivo», y
-hasta ahora el objetivo sólo vivía en el programa anual — que puede no existir:
-una preauditoría o una de seguimiento no cuelgan de ningún programa. Y
-`informe_emitido_en` existía desde la Fase 03 sin que nadie la escribiera nunca,
-así que la pestaña Plan llevaba desde entonces diciendo «Sin emitir» sin manera de
-cambiarlo.
-
-**Con ésta, las trece migraciones del proyecto están aplicadas y no queda
-ninguna pendiente.**
-
-**Comprobado antes de mandártela:** se aplicó en un Postgres 17 desechable con las
-doce anteriores en orden y pasó **18 comprobaciones de comportamiento** — que el
-servidor descarta la fecha de emisión que mande el navegador, que reemitir vuelve
-a sellar, que retractar no re-sella, que editar cualquier otra cosa no toca esa
-fecha, y **once de regresión**: el folio, el sello de cierre, la partición de
-pruebas y que ni `authenticated` ni `service_role` puedan borrar evidencia.
+`20260830120000_informe_de_auditoria.sql`: el objetivo de la auditoría y la fecha de emisión, que pone el servidor.
 
 ### `D03` — Crear la carpeta de evidencias · → **movida a `C04`** (22 ago 2026) ✅ **HECHA** 
 
@@ -736,44 +516,7 @@ adelantaron a F02·B2b. Ver `C04`.
 
 ### `D06` — Aplicar la migración del programa anual · **Bloquea: la frecuencia por proceso** ✅ **HECHA** 
 
-`20260831120000_programa_anual_por_proceso.sql`. Sale de leer el `F-SG-09` que
-mandaste el 31 ago 2026. Añade dos cosas:
-
-1. **`programa_auditorias.alcance`** — el formato imprime criterios, alcance y
-   objetivo juntos, y en la tabla sólo estaban dos. Es el mismo hueco que `D05`
-   cerró en las auditorías.
-2. **`programa_procesos`** — el renglón por proceso: su valor, las no
-   conformidades del año anterior, cuántas auditorías le tocan y en qué meses.
-
-**Cómo se aplica.** Igual que las anteriores: pégala en el editor SQL de Supabase
-y ejecútala, o `npx supabase db push` si trabajas con la CLI.
-
-✅ **Se puede aplicar sin prisa y sin avisar a nadie: es puramente aditiva.** Una
-columna nullable y una tabla nueva. El despliegue que ya está en línea no las
-conoce y sigue funcionando exactamente igual mientras tanto — no hay ventana en
-la que la app quede a medias.
-
-⚠️ **La decisión que quedó grabada aquí, y conviene que la confirmes.** Tu hoja de
-cálculo y el texto de `P-SG-03` §5.2 no dicen lo mismo sobre la frecuencia:
-
-| | Con 4 NC en un proceso de servicio (valor 2) |
-|---|---|
-| El texto del procedimiento | 8 auditorías al año |
-| **Tu hoja `F-SG-09`** | **2 auditorías al año** |
-
-Se codificó **la hoja**, tal como pediste: `puntos = valor × NC`, y `1 auditoría`
-hasta 5 puntos, `2` por encima — nunca más de dos. Va en un CHECK de la base, así
-que un 8 no se puede ni teclear. Si algún día el procedimiento se reescribe, esto
-se cambia con una migración.
-
-**Comprobado antes de mandártela:** se aplicó en un Postgres 17 desechable con las
-trece anteriores en orden y pasó **47 comprobaciones de comportamiento** — la
-fórmula y su frontera exacta en 5 puntos, que las columnas calculadas no se
-puedan escribir a mano, que un proceso de otro cliente se rechace, que la cuenta
-de pruebas no vea ni toque los renglones del cliente real, que el papel `lectura`
-no pueda capturar, y que un programa aprobado ya no suelte sus procesos. **Nueve
-de ellas son de regresión**: que el sello del informe, la partición de pruebas y
-los candados de los hallazgos sigan intactos.
+`20260831120000_programa_anual_por_proceso.sql`: alcance del programa y frecuencia por proceso. La fórmula sale de la hoja `F-SG-09`, no del texto de `P-SG-03` §5.2: `puntos = valor × NC`; una auditoría hasta 5 puntos y dos por encima. Cambiarla pide otra migración.
 
 ---
 
@@ -781,59 +524,11 @@ los candados de los hallazgos sigan intactos.
 
 ### `E00` — Aplicar la migración de la fuente de la NC · **Bloquea: toda la Fase 04** ✅ **HECHA** 
 
-`supabase/migrations/20260902120000_fuente_de_no_conformidad.sql`. Va **después**
-de `20260831120000_programa_anual_por_proceso.sql`, que también está pendiente —
-las migraciones se aplican en orden y ésa es la anterior.
-
-Qué hace: deja que una no conformidad nazca de una queja, un incidente o un
-indicador, y no sólo de una auditoría. Añade `fuente_nc` y `fuente_detalle` a
-`hallazgos`, afloja `auditoria_id`, y le da a esas NC su propia serie de folio
-(`NC-2026-007`, por cliente y año).
-
-✅ **Es aditiva y se puede aplicar sin avisar a nadie.** Aflojar un NOT NULL nunca
-rechaza una fila que antes pasaba, y las dos columnas nuevas tienen valor por
-defecto. El despliegue que ya está en línea no las conoce y sigue funcionando
-exactamente igual — no hay ventana de mantenimiento ni pantalla nueva que probar.
-
-**Probada en Docker** con las catorce anteriores en orden **y con datos sembrados
-antes de aplicarla** —el camino real, no una base vacía—: **41 comprobaciones de
-comportamiento**, veinte de ellas de regresión.
-
-⚠️ **Después de aplicarla, revisa que el relleno haya quedado bien.** La migración
-deriva la fuente de las NC que ya existen a partir del tipo de su auditoría. En el
-editor SQL de Supabase:
-
-```sql
-select a.tipo as tipo_auditoria, h.fuente_nc, count(*)
-  from public.hallazgos h
-  join public.auditorias a on a.id = h.auditoria_id
- group by 1, 2 order by 1;
-```
-
-Lo esperado: `interna` · `preauditoria` · `seguimiento` → `auditoria_interna`;
-`certificacion_acompanamiento` → `auditoria_externa`; `proveedor` →
-`auditoria_proveedor`. Si alguna auditoría estaba clasificada con un tipo que no
-le tocaba, aquí se ve — y se corrige cambiando el tipo de la auditoría, no la
-fuente del hallazgo.
+`20260902120000_fuente_de_no_conformidad.sql`: una no conformidad puede nacer de una queja, un incidente o un indicador, con su folio `NC-2026-007`.
 
 ### `E05` — Aplicar la migración del ciclo de acciones · **Bloquea: `/acciones`** ✅ **HECHA** 
 
-`supabase/migrations/20260908120000_acciones_y_ciclo_de_mejora.sql`. Es la
-decimosexta y va después de `20260902120000`, que ya está aplicada.
-
-Qué hace: crea `acciones`, `planes_mejora`, `cambios_sgc`,
-`cambios_sgc_documentos` y `quejas`; le añade a `hallazgos` el análisis de causa
-raíz del `F-SG-07`, las tres preguntas de impacto, la aceptación del auditado y el
-enlace de reincidencia; amplía el CHECK de `fuente_nc` de once a quince valores; y
-le da a `adjuntos` su `accion_id`.
-
-✅ **Es aditiva.** Tablas y columnas nuevas con valor por defecto, y un CHECK que
-se **amplía** — ampliar nunca rechaza una fila que antes pasaba. El despliegue que
-ya está en línea no conoce nada de esto y sigue funcionando igual.
-
-**Probada en Docker** con las quince anteriores en orden **y con datos sembrados
-antes de aplicarla**: **74 comprobaciones de comportamiento**, veinte de ellas de
-regresión.
+`20260908120000_acciones_y_ciclo_de_mejora.sql`: acciones, planes de mejora, cambios al SGC, quejas y análisis de causa.
 
 ⚠️ **QUEDA UNA COSA TUYA, Y NO BLOQUEA NADA.** `AC-FA-01-25` toma las dos letras
 de `procesos.codigo`. Llenaste **uno** el 9 sep 2026 para ver el folio funcionando;
@@ -918,16 +613,7 @@ reclame un plazo vencido. Un plazo de 15 naturales vence **cinco días antes** q
 uno de 15 hábiles: la app estaría marcando en rojo acciones que según el
 procedimiento de la firma todavía están en tiempo.
 
-**Lo que arrastra, y se construye en F04·B1:** hace falta un calculador de días
-hábiles y un calendario de días festivos oficiales de México. No es difícil, pero
-no es aritmética de fechas y por eso se anota — con la trampa de siempre encima:
-estas fechas son columnas `date` y formatearlas con `new Date()` las corre un día
-(CLAUDE.md · trampas heredadas).
-
-Los cuatro números van a `config_firma.plazos_default`, que ya existe como
-columna. **Todavía no los escribe nadie**: se siembran en B1, junto con el código
-que los lee — un valor de configuración que ninguna pantalla consulta es un
-interruptor muerto (regla 11).
+Están en *Admin → Configuración*, con el calendario de festivos de ley (`G04`).
 
 ### `E04` — Declarar la app en producción · **Bloquea: el resto del proyecto**
 
@@ -946,52 +632,7 @@ en paralelo "por si acaso" — eso garantiza que ninguno de los dos esté comple
 
 ### `F00` — Aplicar la migración de la fase · ✅ **HECHA** (22 sep 2026)
 
-`20260922120000_cumplimiento_normativo.sql`. ⚠️ **Va después de la de avisos**
-(`20260909120000`, aplicada el ~15 sep 2026), que es la decimoséptima.
-
-**Qué crea:** los catálogos de la firma (`noms`, `nom_requisitos`,
-`obligacion_tipos` — **los tres vacíos**), `sitio_areas`, `obligaciones`,
-`vencimientos`, la RPC `generar_obligaciones_de_nom()`, el barrido de
-vencimientos dentro de `correr_avisos_programados()`, y `adjuntos.obligacion_id`
-/ `adjuntos.vencimiento_id`. **De paso amplía** el CHECK de
-`notificaciones.categoria` con las cuatro categorías multinorma (hueco 29).
-
-**Cómo se aplica.** Igual que las anteriores: pégala en el editor SQL de Supabase
-y ejecútala, o `npx supabase db push` si trabajas con la CLI.
-
-✅ **Es aditiva**: tablas nuevas, columnas nullable o con default y un CHECK que
-se **amplía**. El despliegue en línea no la conoce y sigue igual mientras tanto.
-⚠️ Pero el código de `/cumplimiento` **sí la necesita**: si despliegas el código
-antes de aplicarla, esa pantalla falla al consultar tablas que no existen. El
-orden es **primero la migración, después el push**.
-
-**Tres cosas que salieron distintas de la especificación, y por qué:**
-
-1. ⚠️ **`obligaciones.aplica` admite `null` = «sin decidir».** La spec pedía a la
-   vez que la justificación fuera obligatoria siempre y que la RPC la dejara
-   vacía: con `aplica NOT NULL` el INSERT de la RPC chocaba contra el CHECK. Con
-   el tercer estado, la RPC genera los renglones sin decidir, la pantalla
-   **propone** (trabajadores del sitio contra el rango del elemento) y en cuanto
-   alguien decide —aplica o no aplica— la base exige la justificación. Además,
-   **no se puede evaluar lo que no aplica**.
-2. ⚠️ **`riesgos.tipo` NO se amplió.** Esa columna es la polaridad
-   `riesgo/oportunidad`, no la categoría: meterle `continuidad` y `ambiental`
-   mezclaría dos cosas. Los 19 tipos de `SGI-F-CA-23` necesitan columna propia y
-   se deciden con el resto de esa matriz (Fase 02).
-3. ✅ **`puedo_borrar_org()` recupera la partición de pruebas**, que la migración
-   de acciones había perdido al reescribirla. No era explotable desde la app, pero
-   la función tiene que ser verdad por sí sola.
-
-**Comprobado antes de mandártela** (22 sep 2026): Postgres 17 desechable, las
-diecisiete anteriores en orden **y datos sembrados antes de aplicarla**, con el
-`auth.uid()` que lee la sesión simulada: **80 comprobaciones**, las catorce de la
-spec más la regresión del cron de acciones, los adjuntos, las categorías y el
-borrado de organizaciones. `src/types/database.ts` regenerado desde ese esquema:
-**527 líneas añadidas, ninguna quitada**.
-
-⚠️ **Y después de aplicarla, regenera los tipos contra la base real** para
-confirmar que no hay diferencia: `npx supabase gen types typescript --linked`.
-
+`20260922120000_cumplimiento_normativo.sql`: NOMs, elementos, áreas, obligaciones y vencimientos, con sus avisos. En qué difiere de la especificación: `docs/13` §0.
 
 > 📋 **Qué pedir exactamente, y a quién, está en
 > [`formatos_informeAuditorias/DOCUMENTOS_POR_PEDIR.md`](formatos_informeAuditorias/DOCUMENTOS_POR_PEDIR.md)
@@ -1003,54 +644,11 @@ confirmar que no hay diferencia: `npx supabase gen types typescript --linked`.
 
 ### `F00b` — Aplicar la migración de la renovación · ✅ **HECHA** (23 sep 2026)
 
-`20260923120000_renovacion_de_vencimientos.sql`. ⚠️ **Va después de `F00`**, y
-**antes del push** del código de B2: la pestaña Vencimientos manda la columna
-`renueva_id` al registrar una renovación, y sin la migración esa escritura se
-rechaza.
-
-**Qué hace.** Un estado más, `renovado`, y una columna, `renueva_id`. Cuando se
-registra la renovación de un estudio, se da de alta **la emisión nueva** apuntando
-a la anterior, y la base marca la anterior como renovada en la misma escritura.
-
-**Por qué hacía falta, y no se vio al especificar.** Con lo que había, renovar un
-estudio tenía dos caminos y los dos fallaban:
-
-| Camino | Qué salía mal |
-|---|---|
-| Reescribir la misma fila con la fecha nueva | **Los avisos del ciclo nuevo no se mandaban nunca**: el cron marca cada aviso con el id del vencimiento para no repetirlo, y el de «vence en 90» ya se había mandado en el ciclo anterior. Y el estudio viejo, con su PDF, dejaba de verse |
-| Dar de alta otro | El viejo se quedaba **en rojo como vencido para siempre**, en la lista, en el widget del tablero y en el semáforo |
-
-✅ **Es aditiva**: una columna nullable y un CHECK que se amplía. El cron no se
-toca — ya no mira los renovados.
-
-**Comprobado antes de mandártela** (23 sep 2026), en dos corridas sobre Postgres 17:
-aplicándola sobre una base que ya tenía vencimientos, **94 comprobaciones** —las 80
-de `F00` más 14 nuevas: la anterior pasa a renovada, el cron no la toca ni avisa,
-quitar la renovación la devuelve a su ciclo, no se renueva uno de otra
-organización ni a sí mismo, el papel `lectura` no renueva—; y con las diecinueve
-aplicadas desde cero, **las 80 de regresión**. `src/types/database.ts`: **10 líneas
-añadidas, ninguna quitada**.
+`20260923120000_renovacion_de_vencimientos.sql`: renovar un estudio crea una emisión nueva y marca la anterior como `renovado`. Reescribir la misma fila dejaría sin avisos el ciclo nuevo.
 
 ### `F00c` — Aplicar la migración de capacitación · **Bloquea: `/capacitacion`** · ✅ **HECHA** (23 sep 2026)
 
-`20260924120000_capacitacion.sql`. ⚠️ **Va después de `F00b`, y antes del push**:
-la pantalla `/capacitacion` consulta tablas que sin ella no existen.
-
-**Qué crea:** los catálogos de la firma `cursos` y `proveedores_capacitacion`
-(**vacíos**, los llenas tú), y por cliente `dnc` (programa anual), `sesiones` y
-`asistentes` —con el folio y la fecha del DC-3 que manda el proveedor—; más
-`adjuntos.sesion_id` y `adjuntos.asistente_id` para las fotos y el PDF del DC-3.
-Ahora una organización con **sesiones impartidas** tampoco se borra.
-
-✅ **Es aditiva.** Cómo se aplica: igual que las anteriores.
-
-**Comprobado antes de mandártela** (23 sep 2026): sobre una base con todo lo de
-B1 y B2 ya capturado, **125 comprobaciones** (las 94 anteriores más 31 de
-capacitación: la CURP mal formada se rechaza, no hay DC-3 para quien no asistió,
-un curso de pruebas no se cuela en un cliente real, un asistente con su DC-3
-registrado no se quita, el papel `lectura` no captura…); y con las veinte
-aplicadas desde cero, **las 94 de regresión**. `src/types/database.ts`: **398
-líneas añadidas, ninguna quitada**. Especificación: `docs/14`.
+`20260924120000_capacitacion.sql`: cursos, proveedores, programa anual, sesiones y asistentes con su DC-3. Especificación: `docs/14`.
 
 ### `F01` — Dar de alta tus primeras NOMs · **Ya NO bloquea la fase**
 
@@ -1118,55 +716,21 @@ se construyó B3 (`docs/14`):
 > cuatro sesiones y el mensaje para WhatsApp viven en
 > [`15_INSUMOS_FASE_06.md`](15_INSUMOS_FASE_06.md).
 >
-> ⚠️ **No des de alta a nadie con rol `cliente` hasta que `F06·B1` esté en
-> producción.** Hoy, según el papel que se le asigne, podría editar su expediente.
+> ⚠️ **No des de alta a nadie con rol `cliente` hasta que `F06·B2` tenga su
+> pantalla y sus requisitos previos** (`docs/02`).
 
 ### `G00` — Aplicar la migración del buscador global · **Bloquea: el buscador de la barra superior** · ✅ **HECHA** (23 sep 2026)
 
-`20260925120000_buscador_global.sql`, la **vigésima primera**. ⚠️ **Primero la
-migración, después el push**: sin ella el buscador no se rompe, pero con señal
-cada búsqueda responde «el servidor no contestó» y sólo busca en lo que el
-aparato tiene descargado.
-
-**Qué crea:** una función (`texto_busqueda`), una vista
-(`indice_busqueda_global`) y una RPC (`buscar_global`). **No toca ninguna
-tabla.** ✅ Es aditiva. Cómo se aplica: igual que las anteriores.
-
-⚠️ **La vista lleva `security_invoker = true`, y es lo único que no se puede
-perder** (regla 6): sin eso, el buscador enseñaría hallazgos de clientes que no
-te tocan. Para comprobarlo después de aplicar, en el *SQL Editor*:
+`20260925120000_buscador_global.sql`. ⚠️ La vista lleva `security_invoker = true`; sin eso enseñaría hallazgos de otros clientes (regla 6). Para comprobarlo:
 
 ```sql
 select relname, reloptions from pg_class where relname = 'indice_busqueda_global';
 -- tiene que decir {security_invoker=true}
 ```
 
-**Comprobado antes de mandártela** (23 sep 2026), con las veinte anteriores en
-orden y datos sembrados: **17 comprobaciones**. Entre ellas: un consultor sólo
-encuentra sus clientes asignados; la cuenta de pruebas sólo la partición demo;
-«calibracion» sin acento encuentra «Calibración»; un folio a medias
-(«AUD-2026-0») encuentra su auditoría; comillas y signos no rompen nada; y ni
-`anon` ni un enlace sin sesión pueden llamarla. `src/types/database.ts`: **51
-líneas añadidas, ninguna quitada**.
-
 ### `G00b` — Aplicar el arreglo del alta de organizaciones · **Bloquea: dar de alta cualquier cliente** · ✅ **HECHA** (29 sep 2026)
 
-`20260929120000_alta_de_organizacion.sql`, la **vigésima segunda**. Sólo recrea
-la política de lectura de `organizaciones`. **No toca ninguna tabla ni los
-tipos.** ✅ Es aditiva. Cómo se aplica: igual que las anteriores. No necesita
-push: el arreglo está entero en la base.
-
-**Qué arregla:** desde `A10` (25 ago 2026), dar de alta un cliente fallaba con
-«new row violates row-level security policy for table "organizaciones"» —
-**en las dos particiones**, la de pruebas y la real—. La pantalla pide la fila
-de vuelta al guardarla, y la política de lectura preguntaba a
-`mis_organizaciones()`, que todavía no ve la fila que se está insertando. El
-encabezado de la migración lo explica entero.
-
-**Comprobado antes de mandártela** (29 sep 2026), con las veintiuna anteriores
-en orden: sin ella, el alta falla para el socio de pruebas y el real; con ella,
-pasan las dos, la real sigue sin ver la demo ni la demo la real, y un consultor
-sigue sin poder dar de alta ni ver nada.
+`20260929120000_alta_de_organizacion.sql`: recrea la política de lectura de `organizaciones`, que impedía dar de alta clientes. El porqué, en el encabezado de la migración.
 
 ### `G01` — Reportes: dos documentos y nueve decisiones · **Bloquea: los reportes** · 🔄 **REPLANTEADA el 23 sep 2026**
 
@@ -1295,66 +859,15 @@ select u.nombre, u.correo, u.rol
 
 ### `G09` — Aplicar el corte de accesos al convertir · **Bloquea: convertir una empresa a plataforma** · ✅ aplicada (28 dic 2026)
 
-> ✅ La prueba (b) pasó el 28 dic 2026: con `dev` se subió un documento y una foto. La espera de un día y lo que sigue bloqueado hasta `F06·B2` siguen vigentes.
+`20261227160000_corte_al_convertir.sql`, con las otras cuatro de `F06·B1`. Probada con `dev`: documento y foto, bien. Qué
+hace: `docs/08` §4 y §5. **Lo que sigue vigente:**
 
-`20261227160000_corte_al_convertir.sql`, la **vigésima octava**. Va después de las otras cuatro de
-`F06·B1` (`20261227120000` a `20261227150000`), y ninguna empresa se convierte antes de aplicarla:
-las que ya fueran de plataforma no se cortan. ✅ No borra datos; reemplaza tres políticas de Storage. Se aplica
-igual que las anteriores.
+- ⚠️ Ninguna empresa se convierte a plataforma antes del **30 dic 2026**: las ligas de subida pedidas antes de aplicarla
+  siguen vivas hasta que vencen.
+- ⚠️ Ninguna que **ya tenga cuentas**, hasta `F06·B2`: su gente se quedaría sin forma de entrar.
 
-**Qué hace:** cuando una empresa pasa a plataforma, dejan de servir las contraseñas, sesiones, segundos
-factores y ligas anteriores de su gente. Y en todas las empresas deja una sola forma de subir archivos, la que
-usa la app (`docs/08` §4 y §5). ⚠️ **Esa gente no puede volver a entrar hasta `F06·B2`**, y si la empresa ya tuvo
-administrador no admite otro, ni con una cuenta nueva: **hasta entonces no conviertas ninguna empresa que
-ya tenga cuentas**.
-
-**Antes de aplicarla**, en el *SQL Editor*. Sólo lee. **Tiene que salir vacío**; si sale algo, no la
-apliques y pásame el resultado. Comprueba que `postgres`, el dueño de la función, puede en el esquema
-`auth`: leer y cambiar `users`, leer y borrar en las tablas con `user_id`, poner un trigger en `users`,
-`sessions` y `mfa_factors`, y saltarse el RLS. También que puede leer `storage.objects` y ponerle
-un trigger, y que Storage guarda ahí quién sube cada archivo (`owner_id`).
-
-```sql
-with tablas as (
-  select c.oid, c.relname, c.relrowsecurity
-    from pg_class c
-   where c.relnamespace = 'auth'::regnamespace and c.relkind in ('r','p')
-     and (c.relname = 'users' or exists (select 1 from pg_attribute a
-           where a.attrelid = c.oid and a.attname = 'user_id' and not a.attisdropped))
-)
-select 'auth.' || t.relname || ': falta ' || p as falta
-  from tablas t, unnest(array['SELECT','UPDATE','DELETE','TRIGGER']) p
- where not has_table_privilege('postgres', t.oid, p)
-   and (p = 'SELECT'
-        or (p = 'UPDATE'  and t.relname = 'users')
-        or (p = 'DELETE'  and t.relname <> 'users')
-        or (p = 'TRIGGER' and t.relname in ('users','sessions','mfa_factors')))
-union all
-select 'no existe auth.' || x from unnest(array['users','sessions','refresh_tokens','mfa_factors','one_time_tokens','identities','flow_state']) x
- where to_regclass('auth.' || x) is null
-union all
-select 'auth.users no tiene ' || x
-  from unnest(array['encrypted_password','phone','phone_confirmed_at','confirmation_token','recovery_token','reauthentication_token','email_change',
-                    'email_change_token_new','email_change_token_current','email_change_confirm_status','phone_change','phone_change_token']) x
- where not exists (select 1 from pg_attribute where attrelid = 'auth.users'::regclass and attname = x and not attisdropped)
-union all
-select 'storage.objects: falta ' || p from unnest(array['SELECT','TRIGGER']) p where not has_table_privilege('postgres', 'storage.objects', p)
-union all
-select 'storage.objects no tiene owner_id'
- where not exists (select 1 from pg_attribute where attrelid = 'storage.objects'::regclass and attname = 'owner_id' and not attisdropped)
-union all
-select 'Storage no guarda quién sube: ninguno de los ' || count(*) || ' archivos trae owner_id'
-  from storage.objects o having count(*) > 0 and count(to_jsonb(o) ->> 'owner_id') = 0
-union all
-select 'postgres no se salta el RLS' where not (select rolbypassrls or rolsuper from pg_roles where rolname = 'postgres')
-union all
-select 'quien corre esto no es postgres, sino ' || current_user where current_user <> 'postgres';
-```
-
-⚠️ **Desde esta migración, si el Storage real no informa `storage.operation`, nadie de Summit puede subir
-archivos**: ni documentos ni evidencias. Por eso, tres pasos más.
-
-**(a) Confírmalo antes de aplicar.** También en el *SQL Editor*, y sólo lee:
+**(a) Si un día nadie puede subir archivos** (*«new row violates row-level security policy»*), revisa si Storage sigue
+informando la operación. Sólo lee; `veces` debe ser mayor que 0:
 
 ```sql
 select (select count(*) from storage.migrations where name in ('operation-function', 'operation-ergonomics')) as versiones,
@@ -1362,23 +875,10 @@ select (select count(*) from storage.migrations where name in ('operation-functi
          where query like '%set_config(''storage.operation''%' and query like '%storage.allow_delete_query%') as veces;
 ```
 
-| Sale | Qué significa |
-|---|---|
-| `veces` mayor que 0 | Storage la está informando. **Aplica.** |
-| `veces` 0 y `versiones` 2 | Tu Storage es de una versión que la informa, pero la base no guardó la prueba. Confírmalo con la bitácora de Storage, abajo |
-| `versiones` 0 o 1, y `veces` 0 | **No apliques** y pásame el resultado |
-| Un error | Pásamelo; no apliques todavía |
+También en *Logs* → *Storage*: una subida reciente tiene que decir `storage.object.upload` en `operation`.
 
-En la bitácora: *Logs* → *Storage*, abre el renglón de una subida reciente (`POST` a `/object/documentos/…` o
-`/object/evidencias/…`) y busca `operation`. Tiene que decir `storage.object.upload`. Si no lo encuentras, no
-apliques y dímelo.
-
-**(b) Pruébalo en cuanto la apliques**, con tu cuenta `dev` y en una empresa de prueba: sube el archivo de una
-versión de documento y una foto de evidencia, y abre los dos. Si alguno dice *«new row violates row-level
-security policy»*, corre (c). Una foto que no entró sigue en el teléfono: se reintenta desde el panel.
-
-**(c) Para regresar sólo esas tres políticas**, si (b) falla. Lo demás de la migración se queda. ⚠️ Mientras
-estén así, **no conviertas ninguna empresa**, y avísame.
+**(c) Para regresar esas tres políticas**, si dejó de informarla. ⚠️ Mientras estén así **no conviertas ninguna empresa**;
+al volver a poner la lista, espera otro día. Avísale a Monik.
 
 ```sql
 begin;
@@ -1395,15 +895,9 @@ create policy evidencias_subir on storage.objects for insert to authenticated
 commit;
 ```
 
-⚠️ **No conviertas ninguna empresa hasta un día después de aplicarla.** Una liga de subida pedida antes sigue
-viva hasta que vence, y con ella todavía se puede perder un archivo. La documentación de Supabase dice 2 horas para
-las ligas y hasta 24 para las subidas por partes; la vigencia de tu proyecto no la hemos comprobado. La app nunca
-ha pedido ligas de ésas. Si usaste (c), el día se cuenta desde que la lista vuelva a quedar puesta.
+### `G10` — Aplicar la bitácora legible · ✅ **HECHA** (29 dic 2026)
 
-### `G10` — Aplicar la bitácora legible · **Bloquea: desplegar *Admin → Bitácora*** · 🆕 (28 dic 2026)
-
-`20261228120000_bitacora_legible.sql`, la **vigésima novena**. ✅ No borra ni cambia datos: añade dos funciones de
-lectura y un índice. Se aplica **antes** de desplegar; sin ella, la pestaña da error. La app anterior funciona igual con ella.
+`20261228120000_bitacora_legible.sql`, la **vigésima novena**: dos funciones de lectura y un índice. En producción y probada.
 
 ---
 
@@ -1444,11 +938,11 @@ con cada empresa (LFPDPPP).
 
 Quién la hace, cuándo y con qué criterio se da por aprobada.
 
-### `J06` — Elegir el servicio de correo · **Bloquea: los avisos por correo de `F09·B5`** · 🆕 (26 dic 2026)
+### `J06` — Elegir el servicio de correo · **Bloquea: `F06·B2`, `T48`** · 🔄 adelantada a la Fase 06 (29 dic 2026)
 
-La app manda notificaciones, pero no correos. Hace falta contratar un servicio de envío y
-dar de alta el dominio de Summit para que no caigan en spam. Al llegar a `B5` se te
-presentan opciones con su costo; tú eliges, y la llave la tecleas tú.
+Para que un cliente recupere su acceso sin que Summit conozca su contraseña, la app le manda una liga a su correo. Hace
+falta un servicio de envío y dar de alta el dominio de Summit para que no caiga en spam. Monik te presenta las opciones con
+su costo; tú eliges, y la llave la tecleas tú. El mismo servicio servirá para los avisos por correo de `F09·B5`.
 
 ---
 
