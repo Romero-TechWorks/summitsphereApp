@@ -20,6 +20,7 @@ import {
   type DehydratedState,
   type QueryClient,
 } from '@tanstack/react-query'
+import { queryKeys } from '@/lib/query/keys'
 import { ALMACEN_CACHE, borrarIdb, escribirIdb, leerIdb } from './idb'
 
 const CLAVE = 'react-query'
@@ -36,6 +37,9 @@ const MAX_EDAD = 7 * 24 * 60 * 60 * 1000
 
 /** Se escribe como mucho una vez por segundo: guardar en cada tecla ahoga el hilo. */
 const RETARDO_ESCRITURA = 1_000
+
+/** Las consultas que nunca llegan al disco, por la raíz de su clave. */
+const SIN_PERSISTIR: ReadonlySet<unknown> = new Set([queryKeys.busqueda.todo()[0], queryKeys.bitacora.todo()[0]])
 
 type CacheGuardada = {
   version: number
@@ -70,8 +74,10 @@ export function iniciarPersistencia(cliente: QueryClient): () => void {
         // ⚠️ Las búsquedas del buscador global tampoco [F06·B4]: una clave por
         // cada cosa tecleada llenaría IndexedDB de resultados que nadie vuelve
         // a pedir. Sin señal, el buscador busca en las listas persistidas.
+        // Ni la bitácora de la firma [F06·B5]: un teléfono perdido no debe traer
+        // quién hizo qué en todos los clientes. Sin señal, su pantalla lo dice.
         shouldDehydrateQuery: (consulta) =>
-          consulta.queryKey[0] !== 'busqueda' && defaultShouldDehydrateQuery(consulta),
+          !SIN_PERSISTIR.has(consulta.queryKey[0]) && defaultShouldDehydrateQuery(consulta),
       })
 
       await escribirIdb(

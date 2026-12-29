@@ -762,6 +762,7 @@ const FUNCIONES = {
   cliente_mi_acceso: 's', cliente_avance: 's', cliente_hallazgos: 's', cliente_acciones: 's', cliente_vencimientos: 's', cliente_semaforo_nom: 's',
   cliente_visitas: 's', cliente_documentos: 's', cliente_informes: 's', cliente_dc3_pendientes: 's',
   cliente_soportes: 's', cliente_responder_soporte: 's', cliente_revocar_soporte: 's', asignar_primer_administrador: 's', soporte_solicitar: 's',
+  bitacora_legible: 's', cuentas_de_plataforma: 's',
   aviso_permitido: 'sv', buscar_global: 'sv', cuest_avance: 'sv', cuest_bitacora_visible: 'sv', cuest_catalogos_validos: 'sv', cuest_hash_credencial: 'sv',
   cuest_organizaciones: 'sv', cuest_respuestas_gr3: 'sv', cuest_soy_lector_gr1: 'sv', mi_acceso_cortado: 'sv', mi_cuenta_activa: 'sv', organizaciones_de_storage: 'sv', soy_interno: 'sv',
   dias_por_vencer: 'asv', es_socio: 'asv', generar_lista_verificacion: 'asv', generar_obligaciones_de_nom: 'asv', meses_de_programa_validos: 'asv',
@@ -842,11 +843,45 @@ async function funcionesDe(p, c, tok) {
     r = await ensayo('POST', 'rpc/generar_obligaciones_de_nom', tok, { p_org: o, p_sitio: null, p_nom: id(`${e === 'D' ? 'demo' : 'real'}:nom`) })
     ok(p, 'generar_obligaciones_de_nom()', suya ? r.j > 0 : denegado(r) || rechazo(r, NO_LA_VE), suya ? 'genera' : 'rechazo', `${visto(r)} en ${e}`)
   }
+  await bitacoraLegible(p, c, tok)
   for (const [q, hay] of [['Empresa', true], ['emitido', true], ['Vigente', true], ['INTERNO', false]]) {
     const r = await rpc('buscar_global', tok, { p_consulta: q, p_limite: 100 })
     const fuera = (r.j ?? []).filter((x) => !empresas.includes(NOMBRE[x.org_id]) && !(socio(c) && !c.dev && x.tipo === 'organizacion' && PLATAFORMA.includes(NOMBRE[x.org_id])))
     ok(p, 'buscar_global(): nada ajeno', r.s === 200 && !fuera.length, 'sólo lo suyo', `${visto(r)}, ${fuera.length} ajenas`)
     if (hay) ok(p, 'buscar_global(): encuentra lo suyo', empresas.filter((e) => e !== 'Z').every((e) => r.j?.some((x) => x.org_id === id(e))), empresas.join(), visto(r))
+  }
+}
+// La bitácora para leerla [F06·B5]: de un socio, los renglones que ya lee de la tabla, menos los
+// catálogos de pruebas, lo de las cuentas `dev` y lo que un cliente de plataforma hace con su
+// cuenta. A los demás no les contesta. Lo que calla de cada renglón lo prueba f06_b5.
+async function bitacoraLegible(p, c, tok) {
+  const pagina = (x) => rpc('bitacora_legible', tok, { p_con_ruido: true, ...x })
+  const cuentas = await rpc('cuentas_de_plataforma', tok)
+  const deP = `select usuario_id from public.usuarios_organizaciones where org_id in (${PLATAFORMA.map((e) => lit(id(e))).join()}) and usuario_id in (select id from public.usuarios where rol = 'cliente')`
+  if (!socio(c) || c.dev) ok(p, 'cuentas_de_plataforma(): nada', cuentas.s === 200 && cuentas.n === 0, 'nada', visto(cuentas))
+  else ok(p, 'cuentas_de_plataforma(): las de plataforma', cuentas.j?.includes(id('cli_p_resp')) && !cuentas.j.includes(id('cli_admin')), 'cli_p_resp sí, cli_admin no', visto(cuentas))
+  if (!socio(c)) { const r = await pagina({}); return ok(p, 'bitacora_legible()', rechazo(r, /^Sólo un socio/), 'rechazo', visto(r)) }
+  const dev = c.dev ? 'select null::uuid where false' : 'select id from public.usuarios where es_dev'
+  const seAparta = `coalesce(org_id is null and registro_id in (select registro_id from public.audit_logs where org_id is null and coalesce(despues, antes) ->> 'es_demo' = 'true'), false)
+    or coalesce(usuario_id in (${dev}), false) or coalesce(tabla = 'usuarios' and registro_id in (select x::text from (${dev}) d(x)), false)
+    or coalesce(tabla in ('usuarios_organizaciones','push_suscripciones','accesos_cortados','cuest_lectores_gr1') and coalesce(despues, antes) ->> 'usuario_id' in (select x::text from (${dev}) d(x)), false)
+    or coalesce(tabla in ('auth','usuarios','usuarios_organizaciones','push_suscripciones') and usuario_id in (${deP}), false)`
+  const tope = +await bd.sql('select max(id) from public.audit_logs')
+  const debe = (await bd.filas(`select id from public.audit_logs where id <= ${tope} and (${condicion('audit_logs', p, c)}) and not (${seAparta})`)).map((x) => x.id)
+  const llega = []
+  for (let antes = tope + 1, r; ; antes = r.j.at(-1).id) {
+    r = await pagina({ p_antes_de: antes })
+    if (!ok(p, 'bitacora_legible(): responde', r.s === 200, '200', visto(r))) return
+    if (!r.n) break
+    llega.push(...r.j)
+    ok(p, 'bitacora_legible(): ni la fila entera ni un archivo', !r.j.some((x) => 'antes' in x || 'despues' in x) && !/data:|base64|push\.prueba\.local/.test(r.t), 'nada', visto(r))
+  }
+  const D = new Set(debe), L = new Set(llega.map((x) => x.id))
+  ok(p, 'bitacora_legible(): completa y sin repetir', debe.every((x) => L.has(x)) && L.size === llega.length, `${D.size} renglones`, `${L.size} de ${llega.length}`)
+  ok(p, 'bitacora_legible(): nada ajeno', llega.every((x) => D.has(x.id)), 'sólo lo suyo', `${llega.filter((x) => !D.has(x.id)).length} de más`)
+  for (const e of [...EMPRESAS, 'Q', 'W'].filter((x) => !lee(c).includes(x))) {
+    const r = await pagina({ p_org: id(e) })
+    ok(p, 'bitacora_legible(): pedir la de otra empresa', r.s === 200 && r.n === 0, 'nada', `${visto(r)} de ${e}`)
   }
 }
 async function funciones() {

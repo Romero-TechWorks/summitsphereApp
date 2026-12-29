@@ -225,11 +225,12 @@ se calla la bitácora sin dejar rastro. La 7 depende de
 
 **`bateria`** revisa el comportamiento. No usa secretos ni toca la base real: levanta una
 desechable, aplica las migraciones del repositorio, entra como cada rol e intenta leer y
-escribir en otra empresa. En tu máquina, con Docker, son los mismos dos comandos:
+escribir en otra empresa. En tu máquina, con Docker, son los mismos tres comandos:
 
 ```bash
 bash supabase/pruebas/f06_b1/correr.sh
 bash supabase/pruebas/f06_b1/aislamiento.sh
+bash supabase/pruebas/f06_b5/correr.sh
 ```
 
 Si falla, la línea dice qué cuenta, qué intentó, qué se esperaba y qué pasó. Una tabla o una

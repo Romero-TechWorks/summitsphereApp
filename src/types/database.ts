@@ -4643,6 +4643,35 @@ export type Database = {
         Args: { p_escribir: boolean; p_org: string }
         Returns: boolean
       }
+      bitacora_legible: {
+        Args: {
+          p_antes_de?: number
+          p_con_ruido?: boolean
+          p_desde?: string
+          p_hasta?: string
+          p_org?: string
+          p_persona?: string
+          p_tablas?: string[]
+        }
+        Returns: {
+          auditoria_id: string
+          autor: string
+          cambios: Json
+          contexto: string
+          creado_en: string
+          empresa: string
+          id: number
+          mudanza: string
+          operacion: string
+          org_id: string
+          partes: Json
+          registro: string
+          registro_id: string
+          tabla: string
+          usuario_id: string
+          vivo: boolean
+        }[]
+      }
       buscar_global: {
         Args: { p_consulta: string; p_limite?: number }
         Returns: {
@@ -4838,6 +4867,7 @@ export type Database = {
         }[]
       }
       cuest_soy_lector_gr1: { Args: { p_org: string }; Returns: boolean }
+      cuentas_de_plataforma: { Args: never; Returns: string[] }
       dearmor: { Args: { "": string }; Returns: string }
       dias_por_vencer: { Args: never; Returns: number }
       empresa_que_administro: { Args: never; Returns: string }

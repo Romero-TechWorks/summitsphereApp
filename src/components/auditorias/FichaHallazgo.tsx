@@ -264,8 +264,12 @@ export default function FichaHallazgo({
                 <div style={{ color: 'var(--texto)', fontWeight: 600 }}>
                   {campoDelHistorial(renglon.campo)}
                 </div>
+                {/* Los dos vacíos sólo salen de una mudanza: la base no copia a la
+                    empresa nueva lo que decía en la anterior [F06·B1]. */}
                 <div style={{ color: 'var(--texto-dim)' }}>
-                  {renglon.antes ?? '—'} → {renglon.despues ?? '—'}
+                  {renglon.antes === null && renglon.despues === null
+                    ? 'Quedó vacío al pasar el hallazgo a esta empresa. Lo que decía antes no se muestra.'
+                    : `${renglon.antes ?? '—'} → ${renglon.despues ?? '—'}`}
                 </div>
                 {renglon.motivo && (
                   <div style={{ color: 'var(--texto)', marginTop: 2 }}>{renglon.motivo}</div>

@@ -316,6 +316,27 @@ la tabla. Está comprobado (prueba 42 de `D00`).
 - En `audit_logs` sólo insertan las funciones de la base y `service_role`. Ninguno de los tres roles tiene `UPDATE`
   sobre su secuencia: con `setval()` se frenaría toda escritura.
 
+⚠️ **`bitacora_legible()` no abre nada que la política cierre** [F06·B5]. Es `SECURITY INVOKER` y además exige
+`es_socio()`; `anon` y `service_role` no la ejecutan. No la pases a `DEFINER`: se saltaría el soporte de las empresas
+de plataforma y la partición de pruebas.
+
+- **Lista blanca de campos.** Sólo salen valores de los que están en `c_campos`. De los demás, y de todo `cuest_*`, se
+  dice que cambiaron. Un archivo incrustado (`data:`) tampoco sale de un campo permitido.
+- **Un nombre sale sólo si el registro es de la empresa del renglón.** En una fila vieja cruzada, lo de la otra
+  empresa se dice «un registro que ya no está». Una mudanza anotada en un solo renglón, como antes de
+  `20261227140000`, se anuncia como mudanza y sólo con el lado de esta empresa.
+- **El nombre de un catálogo que no se puede leer no sale**, aunque su rastro sí se alcance: es de pruebas. Sólo se usa
+  el rastro si el catálogo se borró y no era de pruebas.
+- **Renglones que la política deja leer al socio y aquí no salen** (Charles, 28 dic 2026). En `audit_logs` están todos:
+  - los catálogos de pruebas;
+  - de una cuenta `dev`, todo: lo que hizo y lo que se le hizo a su cuenta. Vale la marca de **hoy**: al ponérsela a
+    alguien, también deja de salir lo que hizo antes;
+  - de un cliente de plataforma, sus inicios de sesión y lo que cambia en su cuenta y sus aparatos, también con soporte.
+    Lo que Summit o el sistema hace con ella (alta, rol, contraseña, baja, corte) sí sale.
+- `cuentas_de_plataforma()` le dice a la función cuáles son esas cuentas. Es `DEFINER` porque un socio sin soporte no
+  lee sus asignaciones; da sólo identificadores, y a quien no es socio, nada.
+- **No se guarda en el aparato**: ni en IndexedDB (`persistencia.ts`) ni en memoria al salir de la pestaña.
+
 ⚠️ **Una fila que cambia de empresa deja un renglón en cada una, sólo con lo suyo** [F06·B1]. Con uno solo, la
 empresa nueva leería los datos de la anterior. No lo juntes: `registrar_bitacora()`, `docs/04`. Lo mismo en
 `registrar_historial_hallazgo()` y `registrar_cambio_etapa()`: escriben sólo en la nueva y sin el valor anterior. Un

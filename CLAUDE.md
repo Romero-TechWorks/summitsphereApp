@@ -22,8 +22,10 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
 ## Estado actual
 
 - **Construido y en producción:** fases 00 a 05, buscador, usuarios y configuración de la Fase 06, y los
-  cuestionarios NOM-035. Las 28 migraciones de `supabase/migrations/` están aplicadas.
-- **En curso (28 dic 2026):** Fase 06 · Cuentas de cliente. `F06·B1`, acceso seguro, está construido y aplicado; sigue `B2`. El orden es
+  cuestionarios NOM-035. Son 29 migraciones; la última, `20261228120000` (bitácora legible), se aplica antes de
+  desplegar su pantalla (`docs/09`, `G10`).
+- **En curso (28 dic 2026):** Fase 06 · Cuentas de cliente. `F06·B1`, acceso seguro, está construido y aplicado; de `F06·B5`, la bitácora legible quedó
+  construida el 28 dic; sigue `B2`. El orden es
   **06 → 09 → 07 → 08** y manda [`docs/02_PLAN_DE_FASES.md`](docs/02_PLAN_DE_FASES.md).
 - ⚠️ **El cliente entra con cuenta, no por enlace.** `/portal/[token]` no se construye.
 - ⚠️ **No se da ninguna cuenta con rol `cliente` hasta que `F06·B2` tenga su pantalla y sus requisitos previos**, ni se
@@ -83,6 +85,8 @@ Una línea por decisión; el motivo está en `docs/16`, en el tema que se indica
 - La fila de un adjunto va por el `outbox`; el binario, por su cola, que se vacía **después** de los datos.
 - Un almacén nuevo en IndexedDB obliga a subir `VERSION_BD` en `src/lib/offline/idb.ts`. Si no, falla sólo en teléfonos ya usados.
 - Los campos de `adjuntar()` salen de `CAMPOS_DOMINANTES`, en el mismo orden que el trigger.
+- **La app no se recarga al volver la señal** (`reloadOnOnline: false`): borraba formularios a medias. No lo enciendas.
+  Sólo `/~offline` se recarga sola.
 - El informe de auditoría **no introduce consultas nuevas**: usa las piezas de `piezasDeLaPrecarga()`.
 
 **Interfaz e imprimibles** (temas 4 y 5)

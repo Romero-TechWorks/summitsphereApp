@@ -279,6 +279,17 @@ export const queryKeys = {
     usuarios: () => ['admin', 'usuarios'] as const,
   },
   /**
+   * La bitácora de la firma [F06·B5].
+   *
+   * ⚠️ Lleva los filtros dentro, como `busqueda` y por lo mismo: no cabe en memoria.
+   * Y **no se persiste** (`src/lib/offline/persistencia.ts`): junta en un aparato lo que
+   * hizo cada persona en todos los clientes. No es `cartera.bitacora()`, la de un proyecto.
+   */
+  bitacora: {
+    todo: () => ['bitacora'] as const,
+    legible: (filtros: Readonly<Record<string, string | boolean | null>>) => ['bitacora', 'legible', filtros] as const,
+  },
+  /**
    * Los avisos al teléfono [F04·B3].
    *
    * ⚠️ **Ninguna lleva `usuarioId` en la clave, y es a propósito**: las dos son

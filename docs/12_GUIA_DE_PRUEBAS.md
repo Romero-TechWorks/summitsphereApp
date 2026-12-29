@@ -61,7 +61,7 @@ de quien lee los reportes.
 |---|---|
 | **Cumplimiento** | Matriz, Recorrido, Semáforo, Vencimientos y Catálogo de NOMs **sí están** (recorrido G). Falta el **informe de levantamiento** impreso |
 | **Capacitación** | ✅ **Está** (recorrido H). No genera DC-3 **a propósito**: los expide el proveedor y la app los registra |
-| **Admin**: metas, finanzas, facturación y bitácora | Fase 06. *Avisos*, *Configuración*, *Usuarios* y *Mi cuenta* sí están |
+| **Admin**: metas, finanzas y facturación | Fase 06. *Avisos*, *Configuración*, *Usuarios*, *Bitácora* (sólo la ve un socio) y *Mi cuenta* sí están |
 | **Cuentas de cliente** | No existen todavía. Fase 06 |
 | **Asistente** (🤖) | Fase 07, y está apagado de fábrica |
 
@@ -104,6 +104,18 @@ hay cosas sin enviar, con cuántas son.
 8. Quita el modo avión y espera unos segundos.
 
 **Qué tiene que pasar:** el aviso desaparece solo. Tu hallazgo tiene folio.
+
+9. Con señal, empieza otro hallazgo y déjalo a medio escribir. Pon el modo avión,
+   espera unos segundos y quítalo.
+
+**Qué tiene que pasar:** la pantalla no parpadea ni se recarga, y lo que llevabas
+escrito sigue ahí.
+
+10. En modo avión, abre un cliente que nunca hayas abierto en ese teléfono. Sale
+    «Esta pantalla no se alcanzó a descargar». Quita el modo avión sin tocar nada.
+
+**Qué tiene que pasar:** ese cliente se abre solo. Es la única pantalla que se
+recarga.
 
 > 🔴 **Si algo de esto falla, para y repórtalo antes de seguir.** Es lo único de
 > la lista que no tiene remedio: un hallazgo que se pierde en planta no se
