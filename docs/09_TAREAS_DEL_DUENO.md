@@ -899,7 +899,7 @@ commit;
 
 `20261228120000_bitacora_legible.sql`, la **vigésima novena**: dos funciones de lectura y un índice. En producción y probada.
 
-### `G11` — Aplicar los candados de `F06·B2` · **Bloquea: `T48`, `T41` y toda cuenta `cliente`** · ⏳ pendiente (29 dic 2026)
+### `G11` — Aplicar los candados de `F06·B2` · ✅ **HECHA** (29 dic 2026)
 
 Son la **trigésima** y la **trigésima primera**, en este orden. Agregan triggers, funciones y una tabla; no tocan datos:
 
@@ -961,11 +961,37 @@ con cada empresa (LFPDPPP).
 
 Quién la hace, cuándo y con qué criterio se da por aprobada.
 
-### `J06` — Elegir el servicio de correo · **Bloquea: `F06·B2`, `T48`** · 🔄 adelantada a la Fase 06 (29 dic 2026)
+### `J06` — Configurar el servicio de correo · **Bloquea: probar y publicar `T48`** · ⏳ elegido Resend, falta configurarlo (29 dic 2026)
 
-Para que un cliente recupere su acceso sin que Summit conozca su contraseña, la app le manda una liga a su correo. Hace
-falta un servicio de envío y dar de alta el dominio de Summit para que no caiga en spam. Monik te presenta las opciones con
-su costo; tú eliges, y la llave la tecleas tú. El mismo servicio servirá para los avisos por correo de `F09·B5`.
+Para que un cliente recupere su acceso sin que Summit conozca su contraseña, Supabase le manda una liga por correo a través
+de **Resend**. La llave va sólo en Supabase: ni en Vercel, ni en `.env.local`, ni en el chat.
+
+**(a) Resend.** Crea la cuenta y agrega un **subdominio** sólo para esto (por ejemplo `acceso.<dominio de Summit>`): así la
+reputación de estos correos no se mezcla con la del correo normal. Deja **apagado** el rastreo de aperturas y de clics: reescribe
+las ligas y dejan de servir.
+
+**(b) DNS.** Copia en el panel del dominio los registros que enseñe Resend, tal cual. ⚠️ Sólo **agrega**: no borres ni
+cambies los que ya están, y menos los `MX` del correo de Summit. Espera a que Resend marque el dominio como verificado.
+
+**(c) Llave.** En Resend crea una API key con el permiso más corto que ofrezca para enviar, limitada a ese dominio. Se enseña
+una sola vez.
+
+**(d) Supabase** → *Authentication* → *Email* → *SMTP Settings*:
+
+| Campo | Valor |
+|---|---|
+| Sender email | `no-responder@<el subdominio verificado>` |
+| Sender name | `SummitApp` |
+| Host · Port | `smtp.resend.com` · `465` |
+| Username | `resend` |
+| Password | la API key |
+
+**(e) Comprueba** en *Authentication* → *URL Configuration* que *Site URL* sea la dirección real de producción: con ella se
+arma la liga.
+
+⚠️ **La plantilla del correo no se toca todavía:** la escribe `T48`, y se pega aquí después de publicarlo. Con SMTP propio,
+Supabase manda hasta 30 correos por hora; Resend gratis, 100 al día y 3,000 al mes. El mismo servicio servirá para los avisos
+de `F09·B5`.
 
 ---
 

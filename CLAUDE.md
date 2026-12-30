@@ -22,9 +22,9 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
 ## Estado actual
 
 - **Construido y en producción (29 dic 2026):** fases 00 a 05, los cuestionarios NOM-035 y, de la Fase 06, `B1` (acceso
-  seguro), `B4` (buscador) y `B5` (administración y bitácora legible). Son 31 migraciones: 29 aplicadas y
-  dos por aplicar (`docs/09`, `G11`); la última, `20261229120000`.
-- **Sigue:** `F06·B2`, la pantalla del cliente. El orden es **06 → 09 → 07 → 08** y manda
+  seguro), `B4` (buscador) y `B5` (administración y bitácora legible). Son 31 migraciones, todas aplicadas; la
+  última, `20261229120000`. De `F06·B2` ya está la tanda 1, los candados.
+- **Sigue:** el resto de `F06·B2`, la pantalla del cliente. El orden es **06 → 09 → 07 → 08** y manda
   [`docs/02_PLAN_DE_FASES.md`](docs/02_PLAN_DE_FASES.md).
 - ⚠️ **El cliente entra con cuenta, no por enlace.** `/portal/[token]` no se construye.
 - ⚠️ **No se da ninguna cuenta con rol `cliente` hasta que `F06·B2` tenga su pantalla y sus requisitos previos**, ni se
