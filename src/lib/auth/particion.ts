@@ -4,8 +4,9 @@
  * En la base es **una sola igualdad** —`organizaciones.es_demo = soy_dev()`— y
  * la impone el RLS, no esta capa (`supabase/migrations/20260825120000_…`,
  * CLAUDE.md · regla 1). Aquí no hay ningún candado: el código de esta carpeta
- * existe para lo único que la base no puede partir sola, que es
- * `config_firma.plantillas`.
+ * sólo sabe en qué rama de `config_firma.plantillas` lee y escribe cada lado.
+ * Que una cuenta de pruebas no se salga de la suya lo impone la base, con el
+ * trigger `config_firma_candado_dev` [F06·B2].
  *
  * ⚠️ **Por qué las plantillas son el caso raro.** `config_firma` es una tabla de
  * **una fila** —lo impone su `check (id = 1)`— y las dos plantillas de la firma,
@@ -29,9 +30,11 @@
  * expediente de un cliente.
  *
  * ⚠️ **Lo demás de `config_firma` SÍ se comparte, y es a propósito**: los datos
- * de la firma, el logotipo y los módulos encendidos son de la firma. Un módulo
- * se enciende y se apaga desde `/admin?tab=config`, y hacerlo por partición
- * significaría que la cuenta de pruebas nunca prueba lo que el cliente usa.
+ * de la firma, el logotipo, los plazos y los módulos encendidos son de la firma,
+ * y la cuenta de pruebas prueba con lo mismo que el cliente usa. **Los lee, no
+ * los cambia**: un `update` suyo que toque algo fuera de `plantillas.dev` se
+ * rechaza entero. Por eso `conPlantilla()` tiene que devolver las ramas reales
+ * tal como las leyó.
  */
 
 import type { Json } from '@/types/database'

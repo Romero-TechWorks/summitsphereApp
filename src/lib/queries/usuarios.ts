@@ -95,7 +95,7 @@ type RespuestaApi = { ok: boolean; motivo?: string; avisos?: string[] }
  */
 async function llamar<T extends RespuestaApi>(ruta: string, metodo: 'POST' | 'PATCH', cuerpo?: unknown): Promise<T> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    throw new Error('Sin conexión. Las cuentas se dan de alta y se bloquean con señal.')
+    throw new Error('Sin conexión. Las cuentas se administran con internet.')
   }
   const respuesta = await fetch(ruta, {
     method: metodo,
@@ -124,4 +124,9 @@ export function nuevaContrasenaTemporal(usuarioId: string) {
 /** Baja (bloquea la cuenta) o reactivación. */
 export function cambiarActivoCuenta(usuarioId: string, activo: boolean) {
   return llamar<RespuestaApi & { usuario: Usuario }>(`/api/users/${usuarioId}`, 'PATCH', { activo })
+}
+
+/** Cambia el correo con el que esa cuenta entra. Cierra sus sesiones; su contraseña sigue. */
+export function cambiarCorreoDeAcceso(usuarioId: string, correo: string) {
+  return llamar<RespuestaApi & { usuario: Usuario }>(`/api/users/${usuarioId}/correo`, 'PATCH', { correo })
 }

@@ -1393,6 +1393,29 @@ export type Database = {
           },
         ]
       }
+      correos_cambiados: {
+        Row: {
+          desde: string | null
+          usuario_id: string
+        }
+        Insert: {
+          desde?: string | null
+          usuario_id: string
+        }
+        Update: {
+          desde?: string | null
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "correos_cambiados_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: true
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cuest_aplicaciones: {
         Row: {
           actualizado_en: string
@@ -4688,6 +4711,29 @@ export type Database = {
           titulo: string
         }[]
       }
+      cambiar_correo_de_acceso: {
+        Args: { p_correo: string; p_socio: string; p_usuario: string }
+        Returns: {
+          activo: boolean
+          actualizado_en: string
+          avatar_url: string | null
+          certificaciones: string[]
+          correo: string
+          creado_en: string
+          es_dev: boolean
+          id: string
+          nombre: string
+          preferencias_aviso: Json
+          rol: string
+          telefono: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "usuarios"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       cliente_acciones: {
         Args: never
         Returns: {
@@ -4905,6 +4951,7 @@ export type Database = {
       puedo_borrar_org: { Args: { p_org: string }; Returns: boolean }
       puedo_borrar_proyecto: { Args: { p_proyecto: string }; Returns: boolean }
       puedo_editar_org: { Args: { p_org: string }; Returns: boolean }
+      quedo_a_medias: { Args: { p_usuario: string }; Returns: boolean }
       quiere_aviso: {
         Args: { p_categoria: string; p_usuario: string }
         Returns: boolean

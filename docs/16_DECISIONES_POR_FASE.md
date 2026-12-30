@@ -388,6 +388,17 @@ Cinco migraciones, de `20261227120000` a `20261227160000`. Las reglas completas,
   worker y `crypto.randomUUID()`. Desde `http://192.168.x.x:3000` no hay
   grabadora; la pantalla lo comprueba y lo dice.
 
+- **Tras un rechazo se relee todo, pero nunca con algo pendiente en la cola**
+  [F06·B2, 29 dic 2026]. Antes, `sync.ts` sólo releía si algo se había enviado, y un
+  cambio rechazado seguía en pantalla como si hubiera quedado.
+  ⚠️ **No quites la condición `pendientes().length === 0`:** lo pendiente sólo existe
+  en la caché, y releer antes de que salga lo borra de la pantalla. Prueba:
+  `supabase/pruebas/f06_b2/cola.test.mjs`.
+
+- **Un formulario no lleva `key={dataUpdatedAt}`** [F06·B2]. Renace con cada lectura
+  de fondo y se pierden el aviso «Guardado» y lo tecleado. `PanelConfiguracion.tsx`
+  guarda sólo lo tecleado y lo demás lo lee de la caché.
+
 ## 4 · Interfaz, tablero e imprimibles
 
 - **NADA lleva tarjetas, y el tablero es la plantilla del resto** [F01·B0].
@@ -1399,8 +1410,8 @@ hermano y que **este código puede volver a cometer idéntico**.
    por los mismos tres motivos que la quinta. **Sólo generar**: evaluar cada
    elemento —que es lo que se hace en la planta— pasa por la cola.
 
-7. **Las cuentas: alta, contraseña temporal, baja y cambiar la propia
-   contraseña** [F06·B3]. Tocan `auth.users` —sólo `service_role` o la propia
+7. **Las cuentas: alta, contraseña temporal, baja, cambiar la propia
+   contraseña** [F06·B3] **y cambiar el correo de acceso** [F06·B2]. Tocan `auth.users` —sólo `service_role` o la propia
    sesión— y no tienen sentido sin red. **Sólo esas**: nombre, rol y
    certificaciones de una cuenta pasan por la cola.
 

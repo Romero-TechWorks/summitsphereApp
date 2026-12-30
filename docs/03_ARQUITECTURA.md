@@ -483,7 +483,7 @@ Los archivos, y qué hace cada uno:
 | `offline/idb.ts` | IndexedDB a mano, dos almacenes: `cache` y `cola` |
 | `offline/cola.ts` | El *outbox*, con su espejo en memoria para la interfaz |
 | `offline/mutate.ts` | `offlineWrite` y la reproducción de una operación |
-| `offline/sync.ts` | El vaciado: al volver la red, al volver la app al frente, y cada 30 s |
+| `offline/sync.ts` | El vaciado: al volver la red, al volver la app al frente, y cada 30 s. Tras enviar o rechazar algo relee las listas, sólo con la cola sin pendientes |
 | `offline/persistencia.ts` | La caché de React Query en IndexedDB (`dehydrate`/`hydrate`) |
 | `offline/estado.ts` | Los hooks del indicador, con `useSyncExternalStore` |
 | `supabase/errores.ts` | `mensajeDeError`, `esFalloDeRed` y `exigirFilas` — quién decide si algo se reintenta |

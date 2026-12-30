@@ -9,12 +9,15 @@ import { DESCRIPCION_ROL, esRol, etiquetaRol, ROLES } from '@/lib/auth/roles'
 import {
   actualizarPerfil,
   cambiarActivoCuenta,
+  cambiarCorreoDeAcceso,
   darDeAltaCuenta,
   listarCuentas,
   nuevaContrasenaTemporal,
   obtenerUsuarioActual,
   type Usuario,
 } from '@/lib/queries/usuarios'
+import { useEnLinea } from '@/lib/offline/estado'
+import { useEsMovil } from '@/lib/utils/useEsMovil'
 import Aviso from '@/components/ui/Aviso'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
@@ -29,12 +32,14 @@ import { IconoEquipo } from '@/components/ui/Iconos'
 
 const FORM_ALTA = 'form-alta-cuenta'
 const FORM_PERFIL = 'form-perfil-cuenta'
+const FORM_CORREO = 'form-correo-cuenta'
 
 type Dialogo =
   | { tipo: 'alta' }
   | { tipo: 'perfil'; usuario: Usuario }
   | { tipo: 'confirmar-contrasena'; usuario: Usuario }
   | { tipo: 'confirmar-baja'; usuario: Usuario }
+  | { tipo: 'correo'; usuario: Usuario; nuevo: string; confirmar: boolean }
   | { tipo: 'contrasena'; nombre: string; correo: string; contrasena: string; nueva: boolean }
   | null
 
@@ -48,7 +53,7 @@ type Dialogo =
  *
  * Qué va por dónde, y por qué:
  *
- * - **Alta, contraseña temporal y baja** → `/api/users`, con `service_role`.
+ * - **Alta, contraseña temporal, correo de acceso y baja** → `/api/users`, con `service_role`.
  *   Tocan `auth.users`, y la baja además **bloquea** la cuenta: `activo = false`
  *   a secas no le cierra la puerta a un consultor (ver la ruta).
  * - **Nombre, teléfono, rol y certificaciones** → la cola, como cualquier fila.
@@ -63,6 +68,8 @@ export default function PanelUsuarios() {
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [avisos, setAvisos] = useState<string[]>([])
+  const enLinea = useEnLinea()
+  const esMovil = useEsMovil()
 
   const { data: yo } = useQuery({ queryKey: queryKeys.usuario.actual(), queryFn: obtenerUsuarioActual })
   const cuentas = useQuery({ queryKey: queryKeys.admin.usuarios(), queryFn: listarCuentas })
@@ -121,6 +128,13 @@ export default function PanelUsuarios() {
     setDialogo(null)
   })
 
+  const cambiarCorreo = (u: Usuario, nuevo: string) => correr(async () => {
+    const r = await cambiarCorreoDeAcceso(u.id, nuevo)
+    setAvisos(r.avisos ?? [])
+    poner(r.usuario, false)
+    setDialogo(null)
+  })
+
   const lista = cuentas.data ?? []
 
   return (
@@ -150,6 +164,29 @@ export default function PanelUsuarios() {
         <Lista etiqueta="Cuentas de la firma">
           {lista.map((u) => {
             const soyYo = u.id === yo?.id
+            const acciones = (
+              <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap', justifyContent: esMovil ? 'flex-start' : 'flex-end' }}>
+                {!u.activo && <Badge tono="neutro">Baja</Badge>}
+                <Button variante="fantasma" tamano="sm" onClick={() => { setError(null); setDialogo({ tipo: 'perfil', usuario: u }) }}>
+                  Editar
+                </Button>
+                {!soyYo && u.activo && (
+                  <Button variante="fantasma" tamano="sm" onClick={() => { setError(null); setDialogo({ tipo: 'confirmar-contrasena', usuario: u }) }}>
+                    Contraseña
+                  </Button>
+                )}
+                {!soyYo && (
+                  <Button
+                    variante="fantasma"
+                    tamano="sm"
+                    disabled={ocupado}
+                    onClick={() => { setError(null); if (u.activo) setDialogo({ tipo: 'confirmar-baja', usuario: u }); else void alternarActivo(u) }}
+                  >
+                    {u.activo ? 'Baja' : 'Reactivar'}
+                  </Button>
+                )}
+              </span>
+            )
             return (
               <Fila
                 key={u.id}
@@ -157,35 +194,15 @@ export default function PanelUsuarios() {
                 titulo={<span style={{ opacity: u.activo ? 1 : 0.55 }}>{u.nombre}{soyYo ? ' (tú)' : ''}</span>}
                 meta={
                   <>
-                    <span>{u.correo}</span>
+                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{u.correo}</span>
                     <span>{etiquetaRol(u.rol)}</span>
                     {u.es_dev && <span className="mono">DEV</span>}
                     {!u.activo && <span>Dada de baja</span>}
+                    {/* En el teléfono van abajo: a la derecha tapaban el correo. */}
+                    {esMovil && <span style={{ flexBasis: '100%', marginLeft: -10 }}>{acciones}</span>}
                   </>
                 }
-                derecha={
-                  <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    {!u.activo && <Badge tono="neutro">Baja</Badge>}
-                    <Button variante="fantasma" tamano="sm" onClick={() => { setError(null); setDialogo({ tipo: 'perfil', usuario: u }) }}>
-                      Editar
-                    </Button>
-                    {!soyYo && u.activo && (
-                      <Button variante="fantasma" tamano="sm" onClick={() => { setError(null); setDialogo({ tipo: 'confirmar-contrasena', usuario: u }) }}>
-                        Contraseña
-                      </Button>
-                    )}
-                    {!soyYo && (
-                      <Button
-                        variante="fantasma"
-                        tamano="sm"
-                        disabled={ocupado}
-                        onClick={() => { setError(null); if (u.activo) setDialogo({ tipo: 'confirmar-baja', usuario: u }); else void alternarActivo(u) }}
-                      >
-                        {u.activo ? 'Baja' : 'Reactivar'}
-                      </Button>
-                    )}
-                  </span>
-                }
+                derecha={esMovil ? undefined : acciones}
               />
             )
           })}
@@ -226,9 +243,54 @@ export default function PanelUsuarios() {
             key={dialogo.usuario.id}
             usuario={dialogo.usuario}
             soyYo={dialogo.usuario.id === yo?.id}
+            alCambiarCorreo={() => {
+              setError(null)
+              setDialogo({ tipo: 'correo', usuario: dialogo.usuario, nuevo: '', confirmar: false })
+            }}
             alEnviar={(datos) => guardarPerfil(dialogo.usuario, datos)}
           />
         )}
+      </Modal>
+
+      {/* ── Correo de acceso: se escribe, y luego se confirma ────────────── */}
+      <Modal
+        abierto={dialogo?.tipo === 'correo'}
+        alCerrar={() => setDialogo(null)}
+        titulo="Cambiar correo de acceso"
+        pie={dialogo?.tipo === 'correo' && (
+          <>
+            <Button
+              variante="fantasma"
+              disabled={ocupado}
+              onClick={() => { setError(null); setDialogo(dialogo.confirmar ? { ...dialogo, confirmar: false } : null) }}
+            >
+              {dialogo.confirmar ? 'Corregir' : 'Cancelar'}
+            </Button>
+            {dialogo.confirmar ? (
+              <Button key="cambiar" variante="primario" cargando={ocupado} disabled={!enLinea} onClick={() => void cambiarCorreo(dialogo.usuario, dialogo.nuevo)}>
+                Cambiar correo
+              </Button>
+            ) : (
+              <Button key="continuar" variante="primario" type="submit" form={FORM_CORREO} disabled={!enLinea}>Continuar</Button>
+            )}
+          </>
+        )}
+      >
+        {!enLinea && (
+          <div style={{ marginBottom: 12 }}>
+            <Aviso tono="advertencia">Sin conexión. Cambiar el correo de acceso necesita internet.</Aviso>
+          </div>
+        )}
+        {error && <div style={{ marginBottom: 12 }}><Aviso tono="error">{error}</Aviso></div>}
+        {dialogo?.tipo === 'correo' && (dialogo.confirmar ? (
+          <ConfirmacionCorreo usuario={dialogo.usuario} nuevo={dialogo.nuevo} />
+        ) : (
+          <FormularioCorreo
+            usuario={dialogo.usuario}
+            inicial={dialogo.nuevo}
+            alContinuar={(nuevo) => { setError(null); setDialogo({ ...dialogo, nuevo, confirmar: true }) }}
+          />
+        ))}
       </Modal>
 
       {/* ── Confirmaciones ──────────────────────────────────────────────── */}
@@ -311,10 +373,12 @@ function FormularioAlta({ alEnviar }: { alEnviar: (d: { nombre: string; correo: 
 function FormularioPerfil({
   usuario,
   soyYo,
+  alCambiarCorreo,
   alEnviar,
 }: {
   usuario: Usuario
   soyYo: boolean
+  alCambiarCorreo: () => void
   alEnviar: (d: Pick<Usuario, 'nombre' | 'telefono' | 'rol' | 'certificaciones'>) => void
 }) {
   const [nombre, setNombre] = useState(usuario.nombre)
@@ -336,7 +400,10 @@ function FormularioPerfil({
       }}
       style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
     >
-      <p style={{ margin: 0, fontSize: 13, color: 'var(--texto-dim)' }}>{usuario.correo}</p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <span style={{ minWidth: 0, fontSize: 13, color: 'var(--texto-dim)', overflowWrap: 'anywhere' }}>{usuario.correo}</span>
+        {!soyYo && <Button tamano="sm" onClick={alCambiarCorreo}>Cambiar correo de acceso</Button>}
+      </div>
       <Input etiqueta="Nombre" required value={nombre} onChange={(e) => setNombre(e.target.value)} />
       <Input etiqueta="Teléfono" type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
       {soyYo ? (
@@ -356,6 +423,68 @@ function FormularioPerfil({
         ayuda="Una por renglón. Salen impresas en el informe: «Auditor líder ISO 9001»."
       />
     </form>
+  )
+}
+
+function FormularioCorreo({
+  usuario,
+  inicial,
+  alContinuar,
+}: {
+  usuario: Usuario
+  inicial: string
+  alContinuar: (nuevo: string) => void
+}) {
+  const [nuevo, setNuevo] = useState(inicial)
+  const [problema, setProblema] = useState<string | null>(null)
+
+  return (
+    <form
+      id={FORM_CORREO}
+      onSubmit={(e) => {
+        e.preventDefault()
+        // En minúsculas, como lo guarda la base: la confirmación enseña lo que va a quedar.
+        const limpio = nuevo.trim().toLowerCase()
+        if (limpio === usuario.correo) { setProblema('Ése ya es su correo.'); return }
+        alContinuar(limpio)
+      }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+    >
+      {problema && <Aviso tono="error">{problema}</Aviso>}
+      <p style={{ margin: 0, lineHeight: 1.55, overflowWrap: 'anywhere' }}>
+        <strong>{usuario.nombre}</strong> entra hoy con {usuario.correo}.
+      </p>
+      <Input
+        etiqueta="Correo nuevo"
+        type="email"
+        required
+        maxLength={254}
+        value={nuevo}
+        onChange={(e) => { setNuevo(e.target.value); setProblema(null) }}
+        autoComplete="off"
+        ayuda="Es con lo que va a entrar. No se le manda ningún correo."
+      />
+    </form>
+  )
+}
+
+function ConfirmacionCorreo({ usuario, nuevo }: { usuario: Usuario; nuevo: string }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <p style={{ margin: 0, lineHeight: 1.55 }}>
+        Revisa el correo de <strong>{usuario.nombre}</strong> letra por letra: si está mal, no podrá entrar.
+      </p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 12px', alignItems: 'baseline' }}>
+        <span style={{ fontSize: 13, color: 'var(--texto-dim)' }}>Anterior</span>
+        <span className="mono" style={{ overflowWrap: 'anywhere' }}>{usuario.correo}</span>
+        <span style={{ fontSize: 13, color: 'var(--texto-dim)' }}>Nuevo</span>
+        <span className="mono" style={{ overflowWrap: 'anywhere', fontWeight: 700 }}>{nuevo}</span>
+      </div>
+      <p style={{ margin: 0, lineHeight: 1.55 }}>
+        Se cierran sus sesiones abiertas y dejan de servir las ligas que tuviera pendientes. Entra con el correo
+        nuevo y su misma contraseña: avísale tú.
+      </p>
+    </div>
   )
 }
 
