@@ -22,8 +22,8 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
 ## Estado actual
 
 - **Construido y en producción (29 dic 2026):** fases 00 a 05, los cuestionarios NOM-035 y, de la Fase 06, `B1` (acceso
-  seguro), `B4` (buscador) y `B5` (administración y bitácora legible). Son 29 migraciones, todas aplicadas; la última,
-  `20261228120000`.
+  seguro), `B4` (buscador) y `B5` (administración y bitácora legible). Son 31 migraciones: 29 aplicadas y
+  dos por aplicar (`docs/09`, `G11`); la última, `20261229120000`.
 - **Sigue:** `F06·B2`, la pantalla del cliente. El orden es **06 → 09 → 07 → 08** y manda
   [`docs/02_PLAN_DE_FASES.md`](docs/02_PLAN_DE_FASES.md).
 - ⚠️ **El cliente entra con cuenta, no por enlace.** `/portal/[token]` no se construye.
@@ -291,7 +291,7 @@ de cada una está en `docs/16`, tema 12:
 4. Subir el **archivo** de una versión de documento.
 5. Generar la lista de verificación. Editarla sí pasa por la cola.
 6. Generar las obligaciones de una NOM. Evaluarlas sí pasa por la cola.
-7. Alta, contraseña temporal, baja y cambio de contraseña de una cuenta.
+7. Alta, contraseña temporal, baja, cambio de contraseña y cambio del correo de acceso de una cuenta.
 
 ---
 

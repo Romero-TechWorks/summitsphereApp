@@ -42,7 +42,7 @@ export async function socioQueLlama(): Promise<{ llamante: Llamante } | { rechaz
 
   if (fallo) return { rechazo: error(500, fallo.message) }
   if (!perfil || perfil.rol !== 'socio' || !perfil.activo) {
-    return { rechazo: error(403, 'Sólo un socio da de alta cuentas y cambia contraseñas ajenas.') }
+    return { rechazo: error(403, 'Sólo un socio administra las cuentas de otras personas.') }
   }
 
   return { llamante: { id: perfil.id, nombre: perfil.nombre, esDev: perfil.es_dev } }
@@ -162,6 +162,18 @@ export async function anotar(
   // No se lanza: la cuenta ya se tocó y deshacerlo sería peor. Se devuelve el
   // motivo y la ruta lo pinta, para que un hueco en la bitácora no pase callado.
   return fallo ? `No quedó el renglón en la bitácora: ${fallo.message}` : null
+}
+
+/**
+ * Qué estado HTTP lleva cada rechazo de `cambiar_correo_de_acceso()` [F06·B2].
+ * El motivo es el de la base, ya escrito para enseñarse. Lo que no esté aquí es
+ * un fallo de verdad: 500.
+ */
+export const ESTADO_DEL_RECHAZO: { [codigo: string]: number | undefined } = {
+  '22023': 400, // correo inválido, o el que ya tiene
+  '42501': 403, // no es socio, es su propia cuenta o es de una empresa de plataforma
+  P0002: 404, //   no existe, o es de la otra partición
+  '23505': 409, // ya es de otra cuenta
 }
 
 export function error(status: number, motivo: string): NextResponse {

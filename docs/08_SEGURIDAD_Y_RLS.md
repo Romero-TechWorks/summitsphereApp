@@ -179,8 +179,9 @@ siendo consultor o auditor.
 | `normas` · `norma_clausulas` | `es_demo` propia; la cláusula la hereda de su norma. `UNIQUE (clave, es_demo)` |
 | Storage (`documentos`, `evidencias`) | Por la `org_id` del primer segmento de la ruta, que ya pasa por `mis_organizaciones()` |
 | `audit_logs` | Por `org_id`. Lo que no cuelga de ninguna organización, sólo el socio real |
-| `config_firma.plantillas` | **Fuera de la base**: espacio de nombres en el jsonb (`src/lib/auth/particion.ts`). Es una tabla de una fila; no hay RLS que parta columnas |
-| `usuarios` · el resto de `config_firma` | **No se parte.** La plantilla de la firma es una sola, y los módulos encendidos son de la firma |
+| `config_firma.plantillas` | Por espacio de nombres en el jsonb (`src/lib/auth/particion.ts`): lo de pruebas vive en `plantillas.dev`. Es una tabla de una fila; no hay RLS que parta columnas |
+| El resto de `config_firma` | **No se parte: `dev` lo lee y no lo cambia** [F06·B2]. Ver el candado 4 |
+| `usuarios` | **No se parte.** La plantilla de personal de la firma es una sola |
 
 ### Lo que cambió en las políticas, y por qué no es una relajación
 
@@ -222,6 +223,12 @@ que no se puede ver no es un permiso, es un accidente esperando.
 3. **La salida del dueño existe y es una sola:** una conexión directa —psql, el
    editor SQL del panel— sí puede mover una fila de lado. Tiene que poder: es
    como se marcó la cartera de demostración al aplicar `A10`.
+4. **Una cuenta de pruebas no cambia la configuración real de la firma** [F06·B2].
+   `config_firma` es una sola fila y su política sólo pide `es_socio()`, así que el
+   trigger `config_firma_candado_dev` compara la fila **entera** antes y después: una
+   sesión `dev` sólo cambia lo que está dentro de `plantillas.dev`, y lo demás se
+   rechaza con `42501`. No nombra columnas: una nueva nace protegida. La prueba:
+   `bash supabase/pruebas/f06_b2/correr.sh`.
 
 ⚠️ **`service_role` se salta la partición entera**, igual que se salta el
 aislamiento entre clientes. El cron y las rutas de API con la llave de servicio
@@ -598,8 +605,9 @@ aunque su token siga vivo. No se le abre una política: se escribe una columna o
 - Una función nueva lleva `revoke … from public, anon, authenticated, service_role` y `grant`
   sólo a `authenticated`: Supabase concede EXECUTE a todos por defecto.
 - **Candados de la asignación:** `rol_cliente` sólo en cuentas `cliente` y en una empresa; su
-  `papel` se sella en `lectura`; para hacerla personal de la firma hay que quitarle antes la
-  asignación. `quiere_aviso()` es `false` para un cliente.
+  `papel` se sella en `lectura`. Para hacerla personal de la firma hay que quitarle antes la
+  asignación; si su empresa es de plataforma, la app no la hace personal de ningún modo (abajo,
+  «El correo de acceso»). `quiere_aviso()` es `false` para un cliente.
 
 ### Empresas de plataforma y soporte autorizado  [F06·B1]
 
@@ -677,6 +685,41 @@ aunque su token siga vivo. No se le abre una política: se escribe una columna o
 - «Desde la app» incluye a `service_role`, Auth y Storage: `es_conexion_directa()` los distingue de la
   consola SQL, que es la única vía para regresar una empresa a consultoría.
 
+### El correo de acceso lo cambia Summit  [F06·B2]
+
+El correo de `auth.users` es con lo que se entra y con lo que se comprueba quién es alguien
+(`20261229120000_correo_de_acceso.sql`).
+
+- **Por Auth, el de un `cliente` no cambia**, lo pida él, una liga de confirmación o la llave de servicio. GoTrue
+  escribe en la base con el mismo usuario en los tres casos y no dice quién lo pidió: no se distinguen, así que el
+  trigger `correo_de_acceso` los rechaza a todos. También una liga pedida antes de la migración, o antes de que la
+  cuenta pasara a `cliente`. A la persona, Auth le contesta un error genérico.
+- **Lo cambia un socio** en Admin → Usuarios → Editar, por `/api/users/[id]/correo`. La ruta valida la sesión y
+  `cambiar_correo_de_acceso()`, que sólo ejecuta `service_role`, hace lo demás en una transacción: la cuenta y
+  `usuarios.correo` iguales y en minúsculas, sus sesiones cerradas, sus ligas anuladas y la bitácora con quién, el
+  anterior y el nuevo. La contraseña y el segundo factor siguen.
+- La función rechaza: a quien no sea socio activo, la cuenta propia, una cuenta real si el socio es `dev`, un correo
+  repetido o inválido, y **a cualquier `cliente` de una empresa de plataforma**. Si la empresa se está convirtiendo,
+  espera y rechaza.
+- **Volverla personal no esquiva ese candado.** Una cuenta `cliente` de una empresa de plataforma no pasa a personal
+  desde la app, tenga o no `rol_cliente` (`impedir_ascenso_de_cliente()`). El personal asignado a una empresa que
+  después se convirtió no es gente de ella: a él sí se le cambia. ⚠️ Si a uno de ellos se le pone `cliente` por
+  error, la app no lo regresa, y el aviso lo dice: se corrige desde la consola SQL.
+- **Lo que Auth tuviera a medias no gana**, en clientes y en personal. Si empezó antes de confirmarse el cambio, no
+  abre sesión (trigger `correo_sesion`), no toca el correo (`correo_de_acceso`) y **no deja ningún código nuevo**
+  (`correo_codigos`, en `auth.users`, `one_time_tokens`, `flow_state` y `oauth_authorizations`). Una liga pedida justo
+  entonces puede salir al buzón anterior, pero no sirve, salvo en el caso de abajo. La hora está en `correos_cambiados`.
+  ⚠️ Vale también para el segundo siguiente: en él, entrar o pedir una liga da error y se repite.
+  ⚠️ **Riesgo aceptado por Charles (29 dic 2026), hasta `F06-T48`:** el candado compara horas, no a qué correo se mandó la
+  liga. Con Auth saturado, si tarda más de un segundo en escribir una liga pedida justo antes del cambio, esa liga **sí
+  sirve**: llega al buzón anterior y abre la cuenta. Se cierra en T48, antes de la primera cuenta `cliente`.
+- Si Auth estrena una columna de códigos, `aislamiento.sh` falla hasta declararla en `CODIGOS_DE_AUTH`.
+- ⚠️ **Un token ya emitido sigue leyendo hasta que vence**: cerrar la sesión no lo invalida (igual que en el corte).
+- ⚠️ **El personal sigue cambiando el suyo por Auth**, con las ligas de confirmación, y `usuarios.correo` se queda con
+  el anterior. Ninguna pantalla lo ofrece. Si pasa, un socio lo iguala con esta misma ruta.
+- ⚠️ No escribas `auth.users.email` por otra vía: `auth.admin.updateUserById({ email })` falla con un `cliente`, y con
+  el personal deja la ficha vieja y las sesiones abiertas.
+
 Las pruebas, en Docker y sin tocar la base real: `bash supabase/pruebas/f06_b1/correr.sh` (SQL) y
 `bash supabase/pruebas/f06_b1/aislamiento.sh` (por la API, con sesiones y archivos de verdad).
 
@@ -707,8 +750,8 @@ Las reglas:
    - **Un rechazo cuenta sólo si lo dio el candado que se prueba**: la batería mira el mensaje, no sólo el código.
    - **Las columnas de persona salen del catálogo**: llevar el nombre de alguien no le abre una fila. Las pocas que sí
      dan acceso están declaradas con su motivo.
-   - **No cubre**, y se prueba a mano: la app compilada (`/api/users/[id]/contrasena`, la suplantación), el cambio
-     de correo con ligas y Realtime.
+   - **No cubre**, y se prueba a mano: la app compilada (`/api/users/[id]/contrasena` y `/correo`, la suplantación)
+     y Realtime.
 
 ---
 

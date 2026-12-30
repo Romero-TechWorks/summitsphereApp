@@ -67,6 +67,9 @@ export async function obtenerIdentidadFirma(): Promise<IdentidadFirma | null> {
 
 // ════════════════════════════════════════════════════════════════ escrituras ══
 
+/** Con este nombre sale en la cola, y con él lo busca Admin → Configuración para decir qué pasó. */
+export const ETIQUETA_FIRMA = 'Configuración de la firma'
+
 export type DatosFirma = {
   razon_social: string
   rfc: string | null
@@ -84,6 +87,11 @@ export type DatosFirma = {
  * (es_socio())`), no la pantalla. Sin `.select()` y `exigirFilas`, un
  * consultor que llegara aquí vería «guardado» con cero filas tocadas.
  *
+ * ⚠️ **Y no uno de pruebas** [F06·B2]: el trigger `config_firma_candado_dev`
+ * rechaza con `42501` todo lo que una cuenta `dev` cambie fuera de
+ * `plantillas.dev`. Es un «no» del servidor, no un fallo de red: si venía de la
+ * cola, queda ahí como rechazado, con su motivo, y lo demás sigue saliendo.
+ *
  * Pasa por la cola como todo lo demás: es una fila, y cambiar el teléfono de la
  * firma sin señal no tiene por qué perderse.
  */
@@ -94,7 +102,7 @@ export async function actualizarFirma(
   return offlineWrite<IdentidadFirma>({
     tabla: 'config_firma',
     operacion: 'update',
-    etiqueta: 'Configuración de la firma',
+    etiqueta: ETIQUETA_FIRMA,
     valores: datos,
     filtro: { id: 1 },
     online: async () => {
@@ -105,7 +113,7 @@ export async function actualizarFirma(
         .select('razon_social, rfc, direccion, telefono, correo, logotipo_url, plazos_default')
       if (error) throw error
       // ⚠️ Cero filas en un UPDATE es un rechazo del RLS con cara de éxito.
-      return exigirFilas(data, 'Configuración de la firma')[0]
+      return exigirFilas(data, ETIQUETA_FIRMA)[0]
     },
     offline: { ...(actual ?? {}), ...datos },
   })

@@ -338,9 +338,15 @@ mientras falte alguno, y en el **Programa anual** el renglón dice **Impartido**
    contraseña** antes de enseñarte nada. Pon una nueva y entra.
 3. De vuelta con el socio, pulsa **Baja** sobre esa cuenta. En la ventana
    privada, cierra sesión e intenta entrar: **no tiene que dejarte**.
-   **Reactivar** y vuelve a entrar.
+   **Reactivar** y vuelve a entrar. Después, **Editar → Cambiar correo de
+   acceso**: antes de guardar te enseña el anterior y el nuevo. En la ventana
+   privada se cierra la sesión al cambiar de pantalla; entra con el correo nuevo y
+   la misma contraseña, y con el anterior **no tiene que dejarte**.
+   ⚠️ necesita la migración `G11`.
 4. En **Admin → Configuración**, sube el logotipo y cambia el plazo de *NC
-   menor* a 20. Guarda.
+   menor* a 20. Guarda: tiene que salir **«Guardado.»** y quedarse ahí hasta que
+   edites otra vez. Repite con otro dato **en modo avión**: dice **«Guardado en
+   este aparato…»**, y al volver la señal cambia solo a «Guardado.».
 5. En una auditoría, levanta un hallazgo *NC menor*: la fecha compromiso tiene
    que salir **puesta**, a 20 días hábiles, y decir de dónde sale. Cambia el tipo
    a *NC mayor*: la fecha se mueve sola. Escríbela a mano y vuelve a cambiar el
@@ -348,7 +354,9 @@ mientras falte alguno, y en el **Programa anual** el renglón dice **Impartido**
 6. Imprime el informe **en modo avión**: tiene que salir con el logotipo.
 
 **Qué tiene que pasar además:** con un consultor, **Admin** no enseña la pestaña
-*Usuarios*, y *Configuración* se ve pero no se puede guardar.
+*Usuarios*, y *Configuración* se ve pero no se puede guardar. Con una cuenta
+**DEV** tampoco, aunque sea de socio: la pantalla dice que es la configuración real
+de la firma. Los pasos 4 a 6 se hacen con un socio real.
 
 ### J · El buscador  📱💻 · ⚠️ necesita la migración `G00`
 

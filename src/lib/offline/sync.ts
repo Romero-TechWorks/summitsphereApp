@@ -74,8 +74,15 @@ export async function sincronizar(cliente: QueryClient): Promise<ResultadoSincro
     // para dar por hecha una tarea con evidencia obligatoria (F02·B2b).
     const { subidas } = await sincronizarAdjuntos()
 
-    // Lo que subió cambió el servidor: la caché deja de ser verdad.
-    if (enviadas > 0 || subidas > 0) await cliente.invalidateQueries()
+    // Lo que subió cambió el servidor, y lo que se rechazó sigue pintado como si hubiera
+    // quedado: en los dos casos la caché deja de ser verdad y se relee.
+    //
+    // ⚠️ **Pero no con algo todavía por salir** (se cortó a media cola, o se guardó
+    // mientras se vaciaba): lo pendiente sólo existe en la caché, y releer lo quitaría de
+    // la pantalla. No hace falta apuntarlo: cuando eso salga o se rechace, se pasa por
+    // aquí otra vez con la cola vacía [F06·B2 · T50].
+    const algoCambio = enviadas > 0 || fallidas > 0 || subidas > 0
+    if (algoCambio && pendientes().length === 0) await cliente.invalidateQueries()
 
     return { enviadas, fallidas, adjuntos: subidas }
   } finally {

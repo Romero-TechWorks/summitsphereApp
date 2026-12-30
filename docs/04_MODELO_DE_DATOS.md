@@ -94,6 +94,9 @@ plantillas.
 
 ⚠️ **La lee todo el personal activo de la firma** (no el `cliente`, desde `F06·B1`)**: ninguna contraseña va aquí.**
 
+La cambia un socio. Uno de pruebas (`dev`), sólo `plantillas.dev`: lo impone el trigger `config_firma_candado_dev`,
+que compara la fila entera [F06·B2]. `docs/08` §2.1.
+
 ## `audit_logs`
 Inmutable. Sin UPDATE ni DELETE en RLS, y no se puede vaciar con `TRUNCATE` ni
 ponerle un trigger desde la app [F06·B1].
@@ -120,7 +123,8 @@ Trigger genérico `registrar_bitacora()`, enganchado a cada tabla de dominio. De
   nueva, sólo `despues`. `contexto` dice que salió o que entró, sin nombrar a la otra. Quien lea la bitácora
   tiene que aceptar un `UPDATE` con uno de los dos vacío.
 - **Fuera, a propósito:** las respuestas, códigos, participantes y definiciones de los cuestionarios (anonimato);
-  `bitacora_proyecto` y `hallazgos_historial` (ya son bitácora); `notificaciones` y `preferencias_tablero`.
+  `bitacora_proyecto` y `hallazgos_historial` (ya son bitácora); `notificaciones` y `preferencias_tablero`; y
+  `correos_cambiados`, porque el cambio de correo ya deja su propio renglón.
 
 **Para leerla, `bitacora_legible()`** [F06·B5] (`20261228120000_bitacora_legible.sql`): 50 renglones por página,
 hacia atrás por `id`, con filtros de empresa, persona, tablas y días de Ciudad de México. Devuelve los campos que
@@ -184,6 +188,12 @@ origen_en_otra_empresa()  -- interna: si el rechazo viene de una fila ya cruzada
 proteger_rol_usuario()    -- trigger, sólo un socio cambia `rol` y `activo`; un cliente, tampoco su correo ni certificaciones
 soy_interno()             -- boolean, STABLE: cuenta activa y rol distinto de `cliente`  [F06·B1]
 crear_perfil_usuario()    -- trigger en auth.users → public.usuarios
+impedir_cambio_de_correo()-- trigger en auth.users: por Auth, el correo de un `cliente` no cambia  [F06·B2]
+cambiar_correo_de_acceso()-- sólo service_role (/api/users/[id]/correo): cuenta, ficha, sesiones, ligas y bitácora en una transacción  [F06·B2]
+impedir_ascenso_de_cliente()-- trigger: con `rol_cliente`, o en una empresa de plataforma, un `cliente` no se vuelve personal  [F06·B1, B2]
+impedir_a_medias()        -- trigger en auth.sessions, one_time_tokens, flow_state y oauth_authorizations: lo que empezó antes de cambiar el correo no abre sesión ni deja un código  [F06·B2]
+impedir_codigo_a_medias() -- trigger en auth.users: lo mismo, para sus columnas de códigos  [F06·B2]
+quedo_a_medias()          -- interna: ¿esta transacción empezó antes de ese cambio?  [F06·B2]
 registrar_inicio_sesion() -- RPC, la llama /login
 bitacora_legible()        -- RPC de /admin?tab=bitacora: SECURITY INVOKER y sólo para un socio  [F06·B5]
 cuentas_de_plataforma()   -- la usa bitacora_legible() para apartar lo propio de esas cuentas; sólo contesta a un socio  [F06·B5]
@@ -1326,6 +1336,19 @@ de servir al pasar su empresa a plataforma. Reglas en `docs/08` §5.
 ⚠️ **Nadie la escribe directo, tampoco `service_role`**: borrar un renglón levantaría el corte. La llena el
 trigger de `organizaciones` al convertir. Mientras el renglón exista y la empresa sea de plataforma, la cuenta
 no lee, no abre sesión y no recibe contraseña. Levantarlo es de `F06·B2`.
+
+### `correos_cambiados`  [F06·B2]
+
+`20261229120000_correo_de_acceso.sql`. Desde cuándo vale lo que Auth haga con una cuenta a la que se le cambió el
+correo de acceso. Sin `org_id`: es de la cuenta, no de una empresa.
+
+| Columna | Tipo | Nota |
+|---|---|---|
+| `usuario_id` | uuid PK, FK → `usuarios` | |
+| `desde` | timestamptz | La sella un trigger diferido al **confirmar** el cambio, con un segundo de más. Vacía sólo dentro de esa transacción |
+
+⚠️ **Nadie la lee ni la escribe desde la app, tampoco `service_role` la escribe.** La llena
+`cambiar_correo_de_acceso()`. Reglas en `docs/08` §5.
 
 ## Finanzas y facturación  ⏸️ *pospuesta, 26 dic 2026*
 Se heredan de JDM Built con el dominio cambiado: `transacciones` (con

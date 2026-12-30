@@ -899,6 +899,29 @@ commit;
 
 `20261228120000_bitacora_legible.sql`, la **vigésima novena**: dos funciones de lectura y un índice. En producción y probada.
 
+### `G11` — Aplicar los candados de `F06·B2` · **Bloquea: `T48`, `T41` y toda cuenta `cliente`** · ⏳ pendiente (29 dic 2026)
+
+Son la **trigésima** y la **trigésima primera**, en este orden. Agregan triggers, funciones y una tabla; no tocan datos:
+
+1. `20261229110000_configuracion_de_la_firma.sql`: una cuenta `dev` no cambia la configuración real de la firma.
+2. `20261229120000_correo_de_acceso.sql`: el correo de acceso de un cliente lo cambia un socio. Qué hace: `docs/08` §5.
+
+**(a) Antes**, en el editor SQL. Sólo lee; las cinco columnas deben decir `true`. Si alguna dice `false`, no apliques la
+segunda y avísale a Monik:
+
+```sql
+select has_table_privilege('postgres', 'auth.users', 'UPDATE') and has_table_privilege('postgres', 'auth.users', 'TRIGGER') as cuentas,
+       has_table_privilege('postgres', 'auth.identities', 'UPDATE') as identidades,
+       has_table_privilege('postgres', 'auth.sessions', 'DELETE') and has_table_privilege('postgres', 'auth.sessions', 'TRIGGER') and has_table_privilege('postgres', 'auth.refresh_tokens', 'DELETE') as sesiones,
+       (select bool_and(has_table_privilege('postgres', c.oid, 'DELETE') and has_table_privilege('postgres', c.oid, 'TRIGGER')) and count(*) >= 2
+          from pg_class c where c.relnamespace = 'auth'::regnamespace and c.relname in ('one_time_tokens', 'flow_state', 'oauth_authorizations')) as ligas,
+       (select rolbypassrls from pg_roles where rolname = 'postgres') as sin_rls;
+```
+
+**(b) Aplica las dos y después publica la app.** Al revés no se rompe nada: sólo falla «Cambiar correo de acceso».
+
+**(c) Prueba:** `docs/12`, recorrido I, paso 3, con una cuenta de pruebas.
+
 ---
 
 # FASE 09 · Plataforma ISO 9001

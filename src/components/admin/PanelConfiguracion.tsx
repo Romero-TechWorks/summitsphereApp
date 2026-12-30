@@ -5,7 +5,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/lib/query/keys'
 import { mensajeDeError } from '@/lib/supabase/errores'
 import { obtenerUsuarioActual } from '@/lib/queries/usuarios'
-import { actualizarFirma, obtenerIdentidadFirma, type IdentidadFirma } from '@/lib/queries/firma'
+import { actualizarFirma, ETIQUETA_FIRMA, obtenerIdentidadFirma, type IdentidadFirma } from '@/lib/queries/firma'
+import { leerCola } from '@/lib/offline/cola'
+import { useOperacionesCola } from '@/lib/offline/estado'
 import { ACEPTA_LOGOTIPO, esIncrustado, logotipoIncrustado } from '@/lib/firma/logotipo'
 import {
   leerPlazos,
@@ -43,6 +45,8 @@ import Skeleton from '@/components/ui/Skeleton'
  *
  * Sólo un socio guarda —lo impone la base—; los demás ven lo mismo sin poder
  * tocarlo, porque saber qué plazo aplica la firma le sirve a cualquier auditor.
+ * Una cuenta de pruebas tampoco, aunque sea de socio [F06·B2]: la fila es la misma
+ * para las dos carteras.
  */
 export default function PanelConfiguracion() {
   const { data: usuario } = useQuery({
@@ -62,37 +66,71 @@ export default function PanelConfiguracion() {
     )
   }
 
-  if (firma.isError) {
+  // ⚠️ `data === undefined` y no `isError`: si falla una lectura de fondo, lo que ya
+  // había sigue ahí, y quitar el formulario borraría lo que se está tecleando.
+  if (firma.data === undefined) {
     return <Aviso tono="error">No se pudo leer la configuración: {mensajeDeError(firma.error)}</Aviso>
   }
 
   return (
     <FormularioFirma
-      // Al guardar, la consulta se refresca y el formulario vuelve a nacer con
-      // lo que quedó en la base — no con lo que se tecleó.
-      key={firma.dataUpdatedAt}
       inicial={firma.data}
-      esSocio={usuario?.rol === 'socio'}
+      puedeEditar={usuario?.rol === 'socio' && !usuario.es_dev}
+      esDev={usuario?.es_dev === true}
     />
   )
 }
 
-function FormularioFirma({ inicial, esSocio }: { inicial: IdentidadFirma | null; esSocio: boolean }) {
+type Campos = {
+  razonSocial: string
+  rfc: string
+  direccion: string
+  telefono: string
+  correo: string
+  logotipo: string | null
+  plazos: Plazos
+}
+
+function camposDe(firma: IdentidadFirma | null): Campos {
+  return {
+    razonSocial: firma?.razon_social ?? 'Summit-Sphere',
+    rfc: firma?.rfc ?? '',
+    direccion: firma?.direccion ?? '',
+    telefono: firma?.telefono ?? '',
+    correo: firma?.correo ?? '',
+    logotipo: firma?.logotipo_url ?? null,
+    plazos: leerPlazos(firma?.plazos_default),
+  }
+}
+
+/**
+ * ⚠️ **El formulario no copia la caché: guarda sólo lo tecleado** (`borrador`), y lo
+ * demás lo lee de `inicial` en cada pintada [F06·B2 · T50]. Así una lectura de fondo
+ * actualiza lo que nadie ha tocado, no borra lo que está a medias y no se lleva el
+ * aviso de «Guardado». Con un `key` que cambiaba en cada lectura pasaban las tres.
+ */
+function FormularioFirma({ inicial, puedeEditar, esDev }: { inicial: IdentidadFirma | null; puedeEditar: boolean; esDev: boolean }) {
   const cliente = useQueryClient()
   const entradaLogo = useRef<HTMLInputElement>(null)
 
-  const [razonSocial, setRazonSocial] = useState(inicial?.razon_social ?? 'Summit-Sphere')
-  const [rfc, setRfc] = useState(inicial?.rfc ?? '')
-  const [direccion, setDireccion] = useState(inicial?.direccion ?? '')
-  const [telefono, setTelefono] = useState(inicial?.telefono ?? '')
-  const [correo, setCorreo] = useState(inicial?.correo ?? '')
-  const [logotipo, setLogotipo] = useState<string | null>(inicial?.logotipo_url ?? null)
-  const [plazos, setPlazos] = useState<Plazos>(() => leerPlazos(inicial?.plazos_default))
+  const guardados = useMemo(() => camposDe(inicial), [inicial])
+  const [borrador, setBorrador] = useState<Partial<Campos>>({})
+  const { razonSocial, rfc, direccion, telefono, correo, logotipo, plazos } = { ...guardados, ...borrador }
+  const poner = (cambio: Partial<Campos>) => setBorrador((b) => ({ ...b, ...cambio }))
+  const setPlazos = (cambia: (p: Plazos) => Plazos) =>
+    setBorrador((b) => ({ ...b, plazos: cambia(b.plazos ?? guardados.plazos) }))
   const [festivoNuevo, setFestivoNuevo] = useState('')
 
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
+  /** El último guardado: `enCola` es su operación si no viajó, y `null` si llegó. */
+  const [guardado, setGuardado] = useState<{ enCola: string | null } | null>(null)
+
+  const operaciones = useOperacionesCola()
+  const enCola = guardado?.enCola ? operaciones.find((o) => o.id === guardado.enCola) : undefined
+  const rechazado = enCola?.estado === 'fallido'
+  // El aviso habla de lo que se ve: en cuanto se edita otra vez, se quita.
+  const sinEditar = Object.keys(borrador).length === 0
 
   const hoy = hoyISO()
   const anio = Number(hoy.slice(0, 4))
@@ -108,7 +146,7 @@ function FormularioFirma({ inicial, esSocio }: { inicial: IdentidadFirma | null;
     if (!archivo) return
     setError(null)
     try {
-      setLogotipo(await logotipoIncrustado(archivo))
+      poner({ logotipo: await logotipoIncrustado(archivo) })
     } catch (problema) {
       setError(mensajeDeError(problema))
     }
@@ -135,13 +173,14 @@ function FormularioFirma({ inicial, esSocio }: { inicial: IdentidadFirma | null;
   async function guardar(evento: React.FormEvent) {
     evento.preventDefault()
     setError(null)
-    setAviso(null)
+    setGuardado(null)
 
     if (!razonSocial.trim()) {
       setError('La razón social no puede quedar vacía: es lo que va en el membrete.')
       return
     }
 
+    const enviado = borrador
     setGuardando(true)
     try {
       const { fila, encolado } = await actualizarFirma(inicial, {
@@ -153,13 +192,16 @@ function FormularioFirma({ inicial, esSocio }: { inicial: IdentidadFirma | null;
         logotipo_url: logotipo,
         plazos_default: plazosAJson(plazos),
       })
+      // Una lectura que venía en camino trae lo de antes: no debe pisar lo recién guardado.
+      await cliente.cancelQueries({ queryKey: queryKeys.firma.identidad() })
       cliente.setQueryData(queryKeys.firma.identidad(), fila)
-      if (encolado) {
-        setAviso('Guardado en este aparato. Se manda en cuanto vuelva la señal.')
-      } else {
-        setAviso('Guardado.')
-        void cliente.invalidateQueries({ queryKey: queryKeys.firma.identidad() })
-      }
+      // Lo que se haya tecleado mientras se mandaba no viajó: se queda en el borrador.
+      setBorrador((b) => Object.fromEntries(
+        Object.entries(b).filter(([campo, valor]) => valor !== enviado[campo as keyof Campos]),
+      ))
+      const operacion = encolado ? leerCola().filter((o) => o.etiqueta === ETIQUETA_FIRMA).pop() : undefined
+      setGuardado({ enCola: operacion?.id ?? null })
+      if (!encolado) void cliente.invalidateQueries({ queryKey: queryKeys.firma.identidad() })
     } catch (problema) {
       setError(mensajeDeError(problema))
     } finally {
@@ -171,10 +213,11 @@ function FormularioFirma({ inicial, esSocio }: { inicial: IdentidadFirma | null;
 
   return (
     <form onSubmit={guardar} style={{ display: 'flex', flexDirection: 'column', gap: 28, maxWidth: 720 }}>
-      {!esSocio && (
+      {!puedeEditar && (
         <Aviso tono="info">
-          La configuración de la firma la cambia un socio. Aquí puedes consultar qué plazos aplica la
-          firma y cómo sale el membrete.
+          {esDev
+            ? 'Estás en una cuenta de pruebas. Esta configuración es la real de la firma, así que aquí sólo se consulta: la cambia un socio con su cuenta de trabajo.'
+            : 'La configuración de la firma la cambia un socio. Aquí puedes consultar qué plazos aplica la firma y cómo sale el membrete.'}
         </Aviso>
       )}
 
@@ -183,18 +226,18 @@ function FormularioFirma({ inicial, esSocio }: { inicial: IdentidadFirma | null;
         <h2 style={TITULO}>Datos de la firma</h2>
         <p style={NOTA}>Van en el membrete de todo lo que se imprime: informes, programas, listas de asistencia.</p>
 
-        <fieldset disabled={!esSocio} style={CAMPOS}>
-          <Input etiqueta="Razón social" required value={razonSocial} onChange={(e) => setRazonSocial(e.target.value)} />
+        <fieldset disabled={!puedeEditar} style={CAMPOS}>
+          <Input etiqueta="Razón social" required value={razonSocial} onChange={(e) => poner({ razonSocial: e.target.value })} />
           <div style={FILA}>
             <div style={{ flex: '1 1 200px' }}>
-              <Input etiqueta="RFC" value={rfc} onChange={(e) => setRfc(e.target.value)} className="mono" />
+              <Input etiqueta="RFC" value={rfc} onChange={(e) => poner({ rfc: e.target.value })} className="mono" />
             </div>
             <div style={{ flex: '1 1 200px' }}>
-              <Input etiqueta="Teléfono" type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
+              <Input etiqueta="Teléfono" type="tel" value={telefono} onChange={(e) => poner({ telefono: e.target.value })} />
             </div>
           </div>
-          <Input etiqueta="Correo" type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} />
-          <Input etiqueta="Dirección" value={direccion} onChange={(e) => setDireccion(e.target.value)} />
+          <Input etiqueta="Correo" type="email" value={correo} onChange={(e) => poner({ correo: e.target.value })} />
+          <Input etiqueta="Dirección" value={direccion} onChange={(e) => poner({ direccion: e.target.value })} />
         </fieldset>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -211,13 +254,13 @@ function FormularioFirma({ inicial, esSocio }: { inicial: IdentidadFirma | null;
             ) : (
               <span style={NOTA}>Sin logotipo: el membrete sale sólo con la razón social.</span>
             )}
-            {esSocio && (
+            {puedeEditar && (
               <span style={{ display: 'inline-flex', gap: 8 }}>
                 <Button type="button" tamano="sm" onClick={() => entradaLogo.current?.click()}>
                   {logotipo ? 'Cambiar' : 'Subir logotipo'}
                 </Button>
                 {logotipo && (
-                  <Button type="button" tamano="sm" variante="fantasma" onClick={() => setLogotipo(null)}>
+                  <Button type="button" tamano="sm" variante="fantasma" onClick={() => poner({ logotipo: null })}>
                     Quitar
                   </Button>
                 )}
@@ -246,7 +289,7 @@ function FormularioFirma({ inicial, esSocio }: { inicial: IdentidadFirma | null;
           app <strong>propone</strong> la fecha compromiso con este plazo; el auditor puede moverla.
         </p>
 
-        <fieldset disabled={!esSocio} style={CAMPOS}>
+        <fieldset disabled={!puedeEditar} style={CAMPOS}>
           <Select
             etiqueta="Cómo se cuentan"
             value={plazos.unidad}
@@ -297,7 +340,7 @@ function FormularioFirma({ inicial, esSocio }: { inicial: IdentidadFirma | null;
               {plazos.festivos.map((f) => (
                 <li key={f} style={CHIP}>
                   <span>{formatDateOnly(f)}</span>
-                  {esSocio && (
+                  {puedeEditar && (
                     <button type="button" onClick={() => quitarFestivo(f)} aria-label={`Quitar ${formatDateOnly(f)}`} style={QUITAR}>×</button>
                   )}
                 </li>
@@ -307,7 +350,7 @@ function FormularioFirma({ inicial, esSocio }: { inicial: IdentidadFirma | null;
             <p style={NOTA}>Ninguno todavía.</p>
           )}
 
-          {esSocio && (
+          {puedeEditar && (
             <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
               <div style={{ flex: '0 1 220px' }}>
                 <Input etiqueta="Añadir un día" type="date" value={festivoNuevo} onChange={(e) => setFestivoNuevo(e.target.value)} />
@@ -324,9 +367,19 @@ function FormularioFirma({ inicial, esSocio }: { inicial: IdentidadFirma | null;
       )}
 
       {error && <Aviso tono="error">{error}</Aviso>}
-      {aviso && <Aviso tono="exito">{aviso}</Aviso>}
+      {rechazado && (
+        <Aviso tono="error">
+          El último cambio no se aceptó. Aquí ves lo que hay en la base; el cambio sigue en Inicio, donde
+          puedes reintentarlo. Motivo: {enCola?.motivo ?? 'el servidor lo rechazó.'}
+        </Aviso>
+      )}
+      {guardado && !rechazado && sinEditar && (
+        <Aviso tono="exito">
+          {enCola ? 'Guardado en este aparato. Se manda en cuanto vuelva la señal.' : 'Guardado.'}
+        </Aviso>
+      )}
 
-      {esSocio && (
+      {puedeEditar && (
         <div>
           <Button type="submit" variante="primario" cargando={guardando}>Guardar configuración</Button>
         </div>
