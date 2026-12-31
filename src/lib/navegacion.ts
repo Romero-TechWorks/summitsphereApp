@@ -21,6 +21,7 @@ import {
   IconoCapacitacion,
   IconoAcciones,
   IconoAdmin,
+  IconoEquipo,
 } from '@/components/ui/Iconos'
 
 export type Destino = {
@@ -46,8 +47,19 @@ export const DESTINOS: readonly Destino[] = [
   { href: '/admin',         etiqueta: 'Admin',        etiquetaCorta: 'Admin',    Icono: IconoAdmin,         fase: 6, enBarraInferior: false },
 ] as const
 
-/** Los cinco de la barra inferior, en orden. */
-export const DESTINOS_BARRA_INFERIOR = DESTINOS.filter((d) => d.enBarraInferior)
+/** La empresa de quien es cliente [F06·B2]. No es de Summit: por eso no está en `DESTINOS`. */
+export const DESTINO_EMPRESA: Destino = {
+  href: '/empresa', etiqueta: 'Mi empresa', etiquetaCorta: 'Empresa', Icono: IconoEquipo, fase: 6, enBarraInferior: true,
+}
+
+/**
+ * Los destinos de quien tiene la sesión. Al administrador de una empresa cliente, su empresa le sale
+ * en el lugar de la Cartera, que para él está vacía: así la barra del teléfono sigue teniendo cinco.
+ * Lo demás de su menú lo decide `F06-T39`.
+ */
+export function destinosDe(administraEmpresa: boolean): readonly Destino[] {
+  return administraEmpresa ? DESTINOS.map((d) => (d.href === '/cartera' ? DESTINO_EMPRESA : d)) : DESTINOS
+}
 
 /**
  * Si un destino está activo según la ruta actual.

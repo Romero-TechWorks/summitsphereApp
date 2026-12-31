@@ -71,6 +71,16 @@ test('desconocidos: frase genérica, nunca error ni undefined', () => {
   }
 })
 
+test('cortar el acceso, devolverlo y volver a cortarlo', () => {
+  const corte = { tabla: 'accesos_cortados', registro: null, partes: { usuario_id: 'Luis' } }
+  const devuelto = 'Acceso devuelto por el administrador de la empresa', cortado = 'Corte de accesos: la empresa pasó a plataforma'
+  assert.equal(textoDe(renglon({ ...corte, operacion: 'INSERT', contexto: cortado })), 'Ana cortó los accesos anteriores de Luis')
+  assert.equal(textoDe(renglon({ ...corte, operacion: 'INSERT', contexto: 'Acceso devuelto: un socio la nombró administradora' })), 'Ana le dio acceso como administrador a Luis')
+  assert.equal(textoDe(renglon({ ...corte, operacion: 'INSERT', contexto: 'Alta por el administrador de la empresa' })), 'Ana dejó lista la cuenta de Luis: su contraseña la pone con la liga que llega a su correo')
+  assert.equal(textoDe(renglon({ ...corte, contexto: devuelto, cambios: [{ campo: 'levantado_en', oculto: true }] })), 'Ana le devolvió el acceso a Luis')
+  assert.equal(textoDe(renglon({ ...corte, contexto: cortado, cambios: [{ campo: 'levantado_en', oculto: true }] })), 'Ana volvió a cortar los accesos de Luis')
+})
+
 test('quién: el sistema, y alguien que ya no está', () => {
   assert.match(textoDe(renglon({ usuario_id: null, autor: null })), /^El sistema /)
   assert.match(textoDe(renglon({ autor: null })), /^Alguien que ya no está en la app /)

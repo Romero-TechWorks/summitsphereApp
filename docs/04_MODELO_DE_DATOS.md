@@ -34,7 +34,7 @@ La raíz de la multi-tenencia. **Todo cuelga de aquí.**
 | `estado` | text CHECK | `prospecto` · `activo` · `pausado` · `cerrado` |
 | `notas` | text | |
 | `tipo_servicio` | text CHECK NOT NULL default `consultoria` | [F06·B1] `consultoria` · `plataforma`. En la segunda, Summit sólo lee con soporte autorizado. La fija un socio y **no regresa desde la app** (`proteger_tipo_de_empresa()`) |
-| `es_demo` | boolean NOT NULL default false | **La partición de pruebas.** De qué lado vive este cliente. La sella `sellar_particion()` al crearlo y no se cambia desde la app |
+| `es_demo` | boolean NOT NULL default false | **La partición de pruebas.** De qué lado vive este cliente. La sella `sellar_particion()` al crearlo y no se cambia desde la app. En una empresa de plataforma, tampoco con `service_role` (`impedir_cambio_de_particion_en_plataforma()`) |
 
 ⚠️ **`es_demo` es la raíz de la partición, igual que `organizaciones` es la raíz
 de la multi-tenencia.** Todo lo que lleva `org_id` queda partido por herencia, sin
@@ -125,6 +125,9 @@ Trigger genérico `registrar_bitacora()`, enganchado a cada tabla de dominio. De
 - **Fuera, a propósito:** las respuestas, códigos, participantes y definiciones de los cuestionarios (anonimato);
   `bitacora_proyecto` y `hallazgos_historial` (ya son bitácora); `notificaciones` y `preferencias_tablero`; y
   `correos_cambiados`, porque el cambio de correo ya deja su propio renglón.
+- **Lo que un cliente cambia en una ficha de `usuarios` lleva la `org_id` de su empresa** [F06·B2]
+  (`20261231120000_gente_de_la_empresa.sql`). Sin empresa lo leería cualquier socio, también sin soporte.
+  Igual en `push_suscripciones`, y del teléfono de un cliente sólo se anotan `id`, `usuario_id` y `activa`.
 
 **Para leerla, `bitacora_legible()`** [F06·B5] (`20261228120000_bitacora_legible.sql`): 50 renglones por página,
 hacia atrás por `id`, con filtros de empresa, persona, tablas y días de Ciudad de México. Devuelve los campos que
@@ -194,9 +197,24 @@ impedir_ascenso_de_cliente()-- trigger: con `rol_cliente`, o en una empresa de p
 impedir_a_medias()        -- trigger en auth.sessions, one_time_tokens, flow_state y oauth_authorizations: lo que empezó antes de cambiar el correo no abre sesión ni deja un código  [F06·B2]
 impedir_codigo_a_medias() -- trigger en auth.users: lo mismo, para sus columnas de códigos  [F06·B2]
 quedo_a_medias()          -- interna: ¿esta transacción empezó antes de ese cambio?  [F06·B2]
+impedir_liga_a_otro_correo()-- trigger en auth.one_time_tokens: una liga va al correo que la cuenta tiene hoy  [F06·B2]
+impedir_sesion_de_antes() -- trigger en auth.mfa_amr_claims: ni la contraseña ni la liga que se borraron abren sesión  [F06·B2]
+vaciar_accesos()          -- interna: borra todo aquello con lo que se entra a unas cuentas; la usan cortar y devolver  [F06·B2]
+levantar_corte()          -- interna: devuelve el acceso a una cuenta, sin nada de lo de antes  [F06·B2]
+motivo_sin_nombrar()      -- interna: por qué Summit no puede nombrar administrador ahí, o nulo  [F06·B2]
 registrar_inicio_sesion() -- RPC, la llama /login
 bitacora_legible()        -- RPC de /admin?tab=bitacora: SECURITY INVOKER y sólo para un socio  [F06·B5]
-cuentas_de_plataforma()   -- la usa bitacora_legible() para apartar lo propio de esas cuentas; sólo contesta a un socio  [F06·B5]
+cuentas_de_plataforma()   -- cuentas que son, o fueron, de una empresa de plataforma: bitacora_legible() aparta lo suyo; sólo contesta a un socio  [F06·B5, B2]
+cliente_gente(), cliente_dar_de_alta(), cliente_dar_de_baja(), cliente_reactivar(), cliente_cambiar_rol(), cliente_cambiar_correo()
+                          -- RPC de /empresa?tab=gente, sólo para el administrador con aal2 y sólo sobre su empresa  [F06·B2]
+cliente_bitacora_gente()  -- RPC: los últimos 200 movimientos de la gente de su empresa  [F06·B2]
+empresa_para_manejar_gente(), es_gente_de(), ha_sido_administrador(), cerrar_sesiones() -- internas de las anteriores  [F06·B2]
+impedir_bitacora_inventada()-- trigger en audit_logs: por la API sólo entran las dos notas que la app escribe  [F06·B2]
+impedir_correo_de_la_ficha()-- trigger: usuarios.correo sólo lo escriben las funciones que cambian la cuenta  [F06·B2]
+impedir_reactivar_a_la_gente()-- trigger: Summit no reactiva a quien dio de baja su empresa de plataforma  [F06·B2]
+impedir_quedarse_sin_administrador()-- trigger: en plataforma nadie da de baja al único administrador activo  [F06·B2]
+impedir_cambio_de_particion_en_plataforma()-- trigger: una empresa de plataforma no cambia de partición por la API, ni se convierte con su gente en la otra  [F06·B2]
+impedir_bloqueo_de_administrador()-- trigger en auth.users: ni lo bloquea en Auth con la ficha activa  [F06·B2]
 ```
 
 ⚠️ **`impedir_cambios_bitacora()` no es redundante con el RLS.** Las políticas no
@@ -1319,7 +1337,8 @@ soporte_solicitar(p_org, p_persona, p_motivo)     -- socio; devuelve el id
 cliente_soportes()                                -- administrador: nombre y correo guardados (persona y quien pide), motivo, estado y fechas
 cliente_responder_soporte(p_id, p_autoriza)       -- administrador; no autoriza si cambió el correo de acceso
 cliente_revocar_soporte(p_id)                     -- administrador; termina todos los vigentes de esa persona
-asignar_primer_administrador(p_org, p_cuenta)     -- socio, una sola vez por empresa
+asignar_primer_administrador(p_org, p_cuenta, p_correo)  -- socio con aal2; si nadie la ha administrado desde que se convirtió
+empresas_para_nombrar(p_cuenta)                   -- socio con aal2: dónde se puede, el correo de acceso y el motivo si no
 ```
 
 ### `accesos_cortados`  [F06·B1]
@@ -1332,15 +1351,22 @@ de servir al pasar su empresa a plataforma. Reglas en `docs/08` §5.
 | `usuario_id`, `org_id` | uuid FK, PK entre las dos | La cuenta y la empresa que se convirtió |
 | `cortado_en` | timestamptz NOT NULL | |
 | `cortado_por` | uuid FK → `usuarios` | Quién convirtió. Vacío: fue desde la consola SQL |
+| `levantado_en` | timestamptz | Cuándo se le devolvió el acceso. Vacío: sigue cortada [F06·B2] |
+| `levantado_por` | uuid FK → `usuarios` | El socio que la nombró, o el administrador de su empresa [F06·B2] |
 
 ⚠️ **Nadie la escribe directo, tampoco `service_role`**: borrar un renglón levantaría el corte. La llena el
-trigger de `organizaciones` al convertir. Mientras el renglón exista y la empresa sea de plataforma, la cuenta
-no lee, no abre sesión y no recibe contraseña. Levantarlo es de `F06·B2`.
+trigger de `organizaciones` al convertir. Mientras `levantado_en` esté vacío y la empresa sea de plataforma, la cuenta
+no lee, no abre sesión y no recibe contraseña. Una cuenta nueva que se nombra administradora entra aquí ya levantada.
+
+```sql
+cliente_accesos_cortados()                        -- administrador con aal2: a quién le falta, con su correo de acceso
+cliente_devolver_acceso(p_cuenta, p_correo)       -- administrador con aal2; `p_correo` es el que vio y confirmó
+```
 
 ### `correos_cambiados`  [F06·B2]
 
 `20261229120000_correo_de_acceso.sql`. Desde cuándo vale lo que Auth haga con una cuenta a la que se le cambió el
-correo de acceso. Sin `org_id`: es de la cuenta, no de una empresa.
+correo de acceso o se le devolvió el acceso. Sin `org_id`: es de la cuenta, no de una empresa.
 
 | Columna | Tipo | Nota |
 |---|---|---|
@@ -1348,7 +1374,7 @@ correo de acceso. Sin `org_id`: es de la cuenta, no de una empresa.
 | `desde` | timestamptz | La sella un trigger diferido al **confirmar** el cambio, con un segundo de más. Vacía sólo dentro de esa transacción |
 
 ⚠️ **Nadie la lee ni la escribe desde la app, tampoco `service_role` la escribe.** La llena
-`cambiar_correo_de_acceso()`. Reglas en `docs/08` §5.
+`cambiar_correo_de_acceso()` y `levantar_corte()`. Reglas en `docs/08` §5.
 
 ## Finanzas y facturación  ⏸️ *pospuesta, 26 dic 2026*
 Se heredan de JDM Built con el dominio cambiado: `transacciones` (con

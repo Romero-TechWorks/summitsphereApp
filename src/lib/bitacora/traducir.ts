@@ -148,7 +148,13 @@ function fraseEspecial(r: RenglonBitacora): string | null {
     case 'usuarios_organizaciones INSERT': return `asignó a ${quien} a la empresa`
     case 'usuarios_organizaciones DELETE': return `le quitó la empresa a ${quien}`
     case 'soportes_autorizados INSERT': return `pidió permiso de soporte para ${quien}`
-    case 'accesos_cortados INSERT': return `cortó los accesos anteriores de ${quien}`
+    case 'accesos_cortados INSERT':
+      // El alta que hace el administrador de una empresa de plataforma: nadie le puso contraseña [F06·B2].
+      if (r.contexto?.startsWith('Alta por')) return `dejó lista la cuenta de ${quien}: su contraseña la pone con la liga que llega a su correo`
+      return r.contexto?.startsWith('Acceso devuelto') ? `le dio acceso como administrador a ${quien}` : `cortó los accesos anteriores de ${quien}`
+    // Lo dice el motivo que deja `levantar_corte()`: la fecha llega sin su valor [F06·B2].
+    case 'accesos_cortados UPDATE':
+      return r.contexto?.startsWith('Acceso devuelto') ? `le devolvió el acceso a ${quien}` : `volvió a cortar los accesos de ${quien}`
     case 'push_suscripciones INSERT': return 'activó los avisos en un aparato'
     case 'push_suscripciones DELETE': return 'quitó los avisos de un aparato'
     default: return null

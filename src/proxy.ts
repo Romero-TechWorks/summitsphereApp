@@ -5,12 +5,14 @@
  * `middleware.ts` está deprecado: si renombras este archivo, deja de correr y
  * la app queda ABIERTA sin que nada falle ni avise.
  *
- * Hace cuatro cosas (docs/03_ARQUITECTURA.md §7.1):
+ * Hace cinco cosas (docs/03_ARQUITECTURA.md §7.1):
  *   1. Refresca la sesión de Supabase en cada petición.
  *   2. Redirige a `/login` a quien no tenga sesión.
  *   3. Manda a `/contrasena` a quien entró con una contraseña temporal [F06·B3].
  *   4. Exige `aal2` —segundo factor— a los roles `socio` y `administracion`, y al
  *      `cliente` que administra su empresa [F06·B1].
+ *   5. A quien entró con la liga de «Olvidé mi contraseña» no le deja usar nada más
+ *      que `/restablecer` hasta que ponga su contraseña [F06·B2].
  *
  * ⚠️ El MFA se impone AQUÍ, no en la interfaz. Una pantalla que se esconde no
  * protege nada: los datos siguen a un `fetch` de distancia. Sin `aal2` en el
@@ -22,8 +24,14 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { exigeMfa } from '@/lib/auth/roles'
 import type { Database } from '@/types/database'
 
-/** Rutas que existen sin sesión. Si agregas una, va también en el matcher. */
-const RUTAS_PUBLICAS = ['/login']
+/** Rutas que existen sin sesión. */
+const RUTAS_PUBLICAS = ['/login', '/recuperar', '/restablecer']
+
+/**
+ * Donde se usa la liga del correo y se pone la contraseña [F06·B2]. Se llega también
+ * con sesión: quien abre la liga puede tener otra abierta en ese aparato.
+ */
+const RUTA_RESTABLECER = '/restablecer'
 
 /**
  * La pantalla del segundo factor: pide sesión, pero está exenta de exigir
@@ -99,6 +107,28 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(destino)
   }
 
+  // Lo que dice el token de cómo se entró. Se lee sin tocar la red, y una sola vez.
+  const niveles = user ? (await supabase.auth.mfa.getAuthenticatorAssuranceLevel()).data : null
+  const tieneFactorSinUsar = niveles?.currentLevel === 'aal1' && niveles?.nextLevel === 'aal2'
+
+  // ⚠️ Entró con una liga y no con su contraseña. Va antes que todo lo demás: no usa la
+  // app, ni sus rutas de API, hasta ponerla. Al guardarla se sale y entra con ella, así que
+  // esta sesión nunca llega a servir para otra cosa. Con segundo factor, primero `/mfa`:
+  // quien sólo tenga el correo no le cambia la contraseña a nadie.
+  if (user && entroConLiga(niveles?.currentAuthenticationMethods)) {
+    if (ruta.startsWith('/api/')) {
+      return NextResponse.json({ ok: false, motivo: 'Primero pon tu contraseña nueva.' }, { status: 403 })
+    }
+    const toca = tieneFactorSinUsar ? RUTA_MFA : RUTA_RESTABLECER
+    if (ruta === toca) return respuesta
+    const destino = request.nextUrl.clone()
+    destino.pathname = toca
+    destino.search = ''
+    return NextResponse.redirect(destino)
+  }
+
+  if (ruta === RUTA_RESTABLECER) return respuesta
+
   if (user && esPublica) {
     const destino = request.nextUrl.clone()
     destino.pathname = '/'
@@ -117,8 +147,6 @@ export async function proxy(request: NextRequest) {
   // `/api/users` y la quita la propia persona al guardar su contraseña.
   const debeCambiar = user?.user_metadata?.debe_cambiar_contrasena === true
   if (user && debeCambiar && !ruta.startsWith('/api/')) {
-    const { data: niveles } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-    const tieneFactorSinUsar = niveles?.currentLevel === 'aal1' && niveles?.nextLevel === 'aal2'
     const toca = tieneFactorSinUsar ? RUTA_MFA : RUTA_CONTRASENA
     if (ruta !== toca) {
       const destino = request.nextUrl.clone()
@@ -131,7 +159,7 @@ export async function proxy(request: NextRequest) {
     return respuesta
   }
 
-  if (user && ruta !== RUTA_MFA && await faltaSegundoFactor(supabase, user.id)) {
+  if (user && ruta !== RUTA_MFA && await faltaSegundoFactor(supabase, user.id, niveles)) {
     const destino = request.nextUrl.clone()
     destino.pathname = RUTA_MFA
     destino.search = ''
@@ -139,6 +167,18 @@ export async function proxy(request: NextRequest) {
   }
 
   return respuesta
+}
+
+type Niveles = Awaited<ReturnType<ReturnType<typeof createServerClient<Database>>['auth']['mfa']['getAuthenticatorAssuranceLevel']>>['data']
+
+/**
+ * Si la sesión salió de una liga del correo. Supabase anota en el token con qué se
+ * entró; en esta app la única otra entrada es la contraseña. Sin nada anotado no se
+ * supone que fue una liga: dejaría a esa persona dando vueltas.
+ */
+function entroConLiga(metodos: NonNullable<Niveles>['currentAuthenticationMethods'] | undefined): boolean {
+  const nombres = (metodos ?? []).map((m) => (typeof m === 'string' ? m : m.method))
+  return nombres.length > 0 && !nombres.includes('password')
 }
 
 /**
@@ -163,9 +203,8 @@ export async function proxy(request: NextRequest) {
 async function faltaSegundoFactor(
   supabase: ReturnType<typeof createServerClient<Database>>,
   usuarioId: string,
+  niveles: Niveles,
 ): Promise<boolean> {
-  const { data: niveles } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-
   if (niveles?.currentLevel === 'aal2') return false
   if (niveles?.nextLevel === 'aal2') return true
 

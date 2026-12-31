@@ -338,6 +338,28 @@ Cinco migraciones, de `20261227120000` a `20261227160000`. Las reglas completas,
 - **Una política de Storage que mira `storage.operation` es una lista de permitidas**: vacía o desconocida no
   pasa. Si Storage dejara de informarla, nadie podría subir. Cómo regresarla, en `docs/09`, `G09`.
 
+### Recuperar el acceso y la gente de la empresa [F06·B2, 30 dic 2026]
+
+Migraciones `20261230120000` y `20261231120000`. Las reglas completas, en `docs/08` §5.
+
+- **Los candados de una empresa de plataforma miran `current_user`, no una marca.** Lo que entra por la API llega como
+  `authenticated` o `service_role`, y quien llama no puede cambiarlo; una marca de sesión, quizá sí.
+- ⚠️ **Durante la conversión, una política de RLS usa la foto del inicio de la petición.** Un socio alcanzaba a dar de alta
+  un administrador mientras la empresa se convertía (14 de 40 veces). El candado va en un trigger que bloquea la empresa y
+  vuelve a leer.
+- **El orden de los bloqueos es persona → empresa → cuenta de Auth.** Con otro orden, convertir, ascender y cambiar un
+  correo a la vez se traban entre sí.
+- **Summit nombra administrador sólo si nadie ha administrado desde la primera conversión**, y eso sale de `audit_logs`.
+  Por eso nadie inserta ahí renglones inventados, ni con la llave de servicio: una nota nueva de la app se declara en
+  `impedir_bitacora_inventada()`.
+- **Una liga vieja se rechaza comparando a qué correo se mandó, no la hora.** Con Auth saturado, el reloj no alcanza.
+- **La liga lleva el código tras `#` y se gasta al pulsar.** Hay filtros de correo que abren las ligas solos.
+- **Lo que enseñe quién hizo algo usa el nombre que tenía entonces**, no el de hoy: la persona puede estar ya en otra empresa.
+- **`es_demo` de una empresa de plataforma sólo cambia por consola.** Pasarla a pruebas y regresarla dejaba dar de baja al
+  único administrador.
+- **`/login` no dice que una cuenta está dada de baja.** Auth contesta igual con la contraseña equivocada, y decirlo
+  revelaría qué correos tienen cuenta.
+
 ## 3 · Sin señal, cola y adjuntos
 
 - **La capa offline ya existe y es obligatoria.** `src/lib/offline/` tiene el
@@ -1412,7 +1434,8 @@ hermano y que **este código puede volver a cometer idéntico**.
 
 7. **Las cuentas: alta, contraseña temporal, baja, cambiar la propia
    contraseña** [F06·B3] **y cambiar el correo de acceso** [F06·B2]. Tocan `auth.users` —sólo `service_role` o la propia
-   sesión— y no tienen sentido sin red. **Sólo esas**: nombre, rol y
+   sesión— y no tienen sentido sin red. También nombrar administrador, pedir y usar la liga de «Olvidé mi contraseña» y
+   todo «Gente» [F06·B2]: deciden quién entra, y no pueden quedarse en cola. **Sólo esas**: nombre, rol y
    certificaciones de una cuenta pasan por la cola.
 
 En las siete, sin conexión la pantalla **lo dice y no deja empezar**.

@@ -18,18 +18,24 @@ export type Database = {
         Row: {
           cortado_en: string
           cortado_por: string | null
+          levantado_en: string | null
+          levantado_por: string | null
           org_id: string
           usuario_id: string
         }
         Insert: {
           cortado_en?: string
           cortado_por?: string | null
+          levantado_en?: string | null
+          levantado_por?: string | null
           org_id: string
           usuario_id: string
         }
         Update: {
           cortado_en?: string
           cortado_por?: string | null
+          levantado_en?: string | null
+          levantado_por?: string | null
           org_id?: string
           usuario_id?: string
         }
@@ -37,6 +43,13 @@ export type Database = {
           {
             foreignKeyName: "accesos_cortados_cortado_por_fkey"
             columns: ["cortado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accesos_cortados_levantado_por_fkey"
+            columns: ["levantado_por"]
             isOneToOne: false
             referencedRelation: "usuarios"
             referencedColumns: ["id"]
@@ -4659,7 +4672,7 @@ export type Database = {
         }[]
       }
       asignar_primer_administrador: {
-        Args: { p_cuenta: string; p_org: string }
+        Args: { p_correo: string; p_cuenta: string; p_org: string }
         Returns: undefined
       }
       aviso_permitido: {
@@ -4734,6 +4747,18 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      cerrar_sesiones: { Args: { p_cuenta: string }; Returns: undefined }
+      cliente_accesos_cortados: {
+        Args: never
+        Returns: {
+          activo: boolean
+          correo: string
+          cortado_en: string
+          cuenta: string
+          nombre: string
+          rol_cliente: string
+        }[]
+      }
       cliente_acciones: {
         Args: never
         Returns: {
@@ -4758,6 +4783,31 @@ export type Database = {
           total: number
         }[]
       }
+      cliente_bitacora_gente: {
+        Args: never
+        Returns: {
+          antes: string
+          autor: string
+          cuando: string
+          despues: string
+          hecho: string
+          id: number
+          persona: string
+        }[]
+      }
+      cliente_cambiar_correo: {
+        Args: { p_correo: string; p_cuenta: string }
+        Returns: undefined
+      }
+      cliente_cambiar_rol: {
+        Args: { p_cuenta: string; p_rol: string }
+        Returns: undefined
+      }
+      cliente_dar_de_alta: {
+        Args: { p_correo: string; p_nombre: string; p_rol: string }
+        Returns: string
+      }
+      cliente_dar_de_baja: { Args: { p_cuenta: string }; Returns: undefined }
       cliente_dc3_pendientes: {
         Args: never
         Returns: {
@@ -4765,6 +4815,10 @@ export type Database = {
           fecha: string
           pendientes: number
         }[]
+      }
+      cliente_devolver_acceso: {
+        Args: { p_correo: string; p_cuenta: string }
+        Returns: undefined
       }
       cliente_documentos: {
         Args: never
@@ -4776,6 +4830,20 @@ export type Database = {
           tipo: string
           titulo: string
           version: string
+        }[]
+      }
+      cliente_gente: {
+        Args: never
+        Returns: {
+          activo: boolean
+          correo: string
+          cortada: boolean
+          cuenta: string
+          nombre: string
+          puede_correo: boolean
+          rol_cliente: string
+          sin_contrasena: boolean
+          soy_yo: boolean
         }[]
       }
       cliente_hallazgos: {
@@ -4806,6 +4874,7 @@ export type Database = {
           rol_cliente: string
         }[]
       }
+      cliente_reactivar: { Args: { p_cuenta: string }; Returns: undefined }
       cliente_responder_soporte: {
         Args: { p_autoriza: boolean; p_id: string }
         Returns: undefined
@@ -4870,6 +4939,7 @@ export type Database = {
           usuario_id: string
         }[]
       }
+      cuentas_de_plataforma: { Args: never; Returns: string[] }
       cuest_avance: {
         Args: { p_aplicacion: string }
         Returns: {
@@ -4913,11 +4983,27 @@ export type Database = {
         }[]
       }
       cuest_soy_lector_gr1: { Args: { p_org: string }; Returns: boolean }
-      cuentas_de_plataforma: { Args: never; Returns: string[] }
       dearmor: { Args: { "": string }; Returns: string }
       dias_por_vencer: { Args: never; Returns: number }
+      empresa_para_manejar_gente: {
+        Args: { p_con_cuenta?: boolean; p_cuenta?: string }
+        Returns: string
+      }
       empresa_que_administro: { Args: never; Returns: string }
+      empresas_para_nombrar: {
+        Args: { p_cuenta: string }
+        Returns: {
+          correo: string
+          empresa: string
+          motivo: string
+          org_id: string
+        }[]
+      }
       es_conexion_directa: { Args: never; Returns: boolean }
+      es_gente_de: {
+        Args: { p_cuenta: string; p_org: string }
+        Returns: boolean
+      }
       es_socio: { Args: never; Returns: boolean }
       gen_random_uuid: { Args: never; Returns: string }
       gen_salt: { Args: { "": string }; Returns: string }
@@ -4929,11 +5015,20 @@ export type Database = {
         Args: { p_nom: string; p_org: string; p_sitio: string }
         Returns: number
       }
+      ha_sido_administrador: {
+        Args: { p_cuenta: string; p_org: string }
+        Returns: boolean
+      }
       hallazgos_para_cliente: { Args: { p_org: string }; Returns: string[] }
+      levantar_corte: {
+        Args: { p_contexto: string; p_org: string; p_usuario: string }
+        Returns: undefined
+      }
       meses_de_programa_validos: { Args: { p: Json }; Returns: boolean }
       mi_acceso_cortado: { Args: never; Returns: boolean }
       mi_cuenta_activa: { Args: never; Returns: boolean }
       mis_organizaciones: { Args: never; Returns: string[] }
+      motivo_sin_nombrar: { Args: { p_org: string }; Returns: string }
       org_de_la_ruta: { Args: { p_ruta: string }; Returns: string }
       organizaciones_de_storage: { Args: never; Returns: string[] }
       origen_en_otra_empresa: {
@@ -4970,6 +5065,7 @@ export type Database = {
         Args: { p_hasta: string; p_persona: string }
         Returns: boolean
       }
+      vaciar_accesos: { Args: { p_cuentas: string[] }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

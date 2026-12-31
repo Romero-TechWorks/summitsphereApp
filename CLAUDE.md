@@ -22,9 +22,11 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
 ## Estado actual
 
 - **Construido y en producción (29 dic 2026):** fases 00 a 05, los cuestionarios NOM-035 y, de la Fase 06, `B1` (acceso
-  seguro), `B4` (buscador) y `B5` (administración y bitácora legible). Son 31 migraciones: 29 aplicadas y
-  dos por aplicar (`docs/09`, `G11`); la última, `20261229120000`.
-- **Sigue:** `F06·B2`, la pantalla del cliente. El orden es **06 → 09 → 07 → 08** y manda
+  seguro), `B4` (buscador) y `B5` (administración y bitácora legible). De `F06·B2`, la tanda 1, los
+  candados. Son 31 migraciones aplicadas, hasta `20261229120000`.
+- **Construido, se publica con `G12` y `G13` (`docs/09`):** la tanda 2 de `F06·B2`, las cuentas: «Olvidé mi contraseña»,
+  nombrar administrador y la pantalla «Gente» (`/empresa`). Trae las migraciones 32 y 33.
+- **Sigue:** la tanda 3 de `F06·B2`, la pantalla del cliente. El orden es **06 → 09 → 07 → 08** y manda
   [`docs/02_PLAN_DE_FASES.md`](docs/02_PLAN_DE_FASES.md).
 - ⚠️ **El cliente entra con cuenta, no por enlace.** `/portal/[token]` no se construye.
 - ⚠️ **No se da ninguna cuenta con rol `cliente` hasta que `F06·B2` tenga su pantalla y sus requisitos previos**, ni se
@@ -291,7 +293,8 @@ de cada una está en `docs/16`, tema 12:
 4. Subir el **archivo** de una versión de documento.
 5. Generar la lista de verificación. Editarla sí pasa por la cola.
 6. Generar las obligaciones de una NOM. Evaluarlas sí pasa por la cola.
-7. Alta, contraseña temporal, baja, cambio de contraseña y cambio del correo de acceso de una cuenta.
+7. Las cuentas: alta, contraseña temporal, baja, cambio de contraseña y de correo de acceso, nombrar administrador, y todo lo
+   que hace el administrador de una empresa en «Gente».
 
 ---
 

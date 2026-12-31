@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { mensajeDeError } from '@/lib/supabase/errores'
+import { esFalloDeRed, mensajeDeError } from '@/lib/supabase/errores'
 import Aviso from '@/components/ui/Aviso'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
@@ -26,9 +26,12 @@ export const LARGO_MINIMO = 10
 export default function FormularioContrasena({
   alTerminar,
   textoBoton = 'Guardar contraseña',
+  siEsLaMisma = 'Tiene que ser distinta de la que tenías.',
 }: {
   alTerminar: () => void
   textoBoton?: string
+  /** Qué se dice si escribe la que ya tenía. */
+  siEsLaMisma?: string
 }) {
   const [nueva, setNueva] = useState('')
   const [repetida, setRepetida] = useState('')
@@ -62,12 +65,16 @@ export default function FormularioContrasena({
         const motivo = mensajeDeError(fallo)
         setError(
           /same|different from the old/i.test(motivo)
-            ? 'Tiene que ser distinta de la que tenías.'
+            ? siEsLaMisma
             : /weak|pwned|leaked/i.test(motivo)
               ? 'Esa contraseña es demasiado débil o aparece en filtraciones conocidas. Elige otra.'
               : /reauthentication|recent/i.test(motivo)
                 ? 'Por seguridad, cierra sesión y vuelve a entrar antes de cambiarla.'
-                : motivo,
+                : /session.*(missing|not found|not exist)|does not exist/i.test(motivo)
+                  ? 'Tu sesión terminó antes de guardarla. Sal y vuelve a empezar.'
+                  : esFalloDeRed(fallo)
+                    ? 'No hay conexión con el servidor. Vuelve a intentarlo.'
+                    : motivo,
         )
         return
       }

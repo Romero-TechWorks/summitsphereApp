@@ -3,7 +3,7 @@
  */
 
 import { createClient } from '@/lib/supabase/client'
-import { exigirFilas } from '@/lib/supabase/errores'
+import { esFalloDeRed, exigirFilas, mensajeDeError } from '@/lib/supabase/errores'
 import { offlineWrite, type ResultadoEscritura } from '@/lib/offline/mutate'
 import type { Tables } from '@/types/database'
 
@@ -84,6 +84,16 @@ export async function actualizarPerfil(
   })
 }
 
+/** Sin respuesta no se sabe si se hizo: repetir a ciegas daría dos altas, o cambiaría otra vez la contraseña. */
+export const SIN_RESPUESTA = 'No hubo respuesta del servidor. Puede que sí se haya hecho: revisa la lista antes de repetirlo.'
+export const SESION_VENCIDA = 'Tu sesión terminó. Vuelve a entrar.'
+
+export function exigirSenal() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('Sin conexión. Las cuentas se administran con internet.')
+  }
+}
+
 /** Lo que devuelven las rutas de `/api/users`. */
 type RespuestaApi = { ok: boolean; motivo?: string; avisos?: string[] }
 
@@ -94,14 +104,21 @@ type RespuestaApi = { ok: boolean; motivo?: string; avisos?: string[] }
  * tienen sentido sin red. Sin señal se dice y no se intenta.
  */
 async function llamar<T extends RespuestaApi>(ruta: string, metodo: 'POST' | 'PATCH', cuerpo?: unknown): Promise<T> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    throw new Error('Sin conexión. Las cuentas se administran con internet.')
+  exigirSenal()
+  let respuesta: Response
+  try {
+    respuesta = await fetch(ruta, {
+      method: metodo,
+      headers: { 'content-type': 'application/json' },
+      body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+    })
+  } catch (fallo) {
+    throw esFalloDeRed(fallo) ? new Error(SIN_RESPUESTA) : fallo
   }
-  const respuesta = await fetch(ruta, {
-    method: metodo,
-    headers: { 'content-type': 'application/json' },
-    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
-  })
+  // Sin sesión, `src/proxy.ts` manda a `/login`: el navegador lo sigue y llega una página, no la respuesta.
+  if (respuesta.status === 401 || (respuesta.redirected && new URL(respuesta.url).pathname === '/login')) {
+    throw new Error(SESION_VENCIDA)
+  }
   const datos = (await respuesta.json().catch(() => null)) as T | null
   if (!respuesta.ok || !datos?.ok) {
     throw new Error(datos?.motivo ?? `El servidor respondió ${respuesta.status}.`)
@@ -124,6 +141,45 @@ export function nuevaContrasenaTemporal(usuarioId: string) {
 /** Baja (bloquea la cuenta) o reactivación. */
 export function cambiarActivoCuenta(usuarioId: string, activo: boolean) {
   return llamar<RespuestaApi & { usuario: Usuario }>(`/api/users/${usuarioId}`, 'PATCH', { activo })
+}
+
+/** Una empresa de plataforma donde se podría nombrar a esa cuenta; `motivo` dice por qué no, si no se puede. */
+export type EmpresaParaNombrar = { org_id: string; empresa: string; correo: string; motivo: string | null }
+
+/**
+ * En qué empresas se puede nombrar administradora a esa cuenta, con el correo con el que
+ * ENTRA: el de la ficha puede ser otro.
+ *
+ * Éstas dos van con la sesión del socio, no por `/api/users`: quién puede lo decide la base.
+ * ⚠️ Sin cola y sin caché: se confirma sobre lo que hay en este momento.
+ */
+export async function empresasParaNombrar(usuarioId: string): Promise<EmpresaParaNombrar[]> {
+  exigirSenal()
+  const { data, error } = await createClient().rpc('empresas_para_nombrar', { p_cuenta: usuarioId })
+  if (error) throw esFalloDeRed(error) ? new Error('No hubo respuesta del servidor. Revisa tu internet y vuelve a intentarlo.') : error
+  return data
+}
+
+/**
+ * La nombra administradora y le devuelve el acceso. Lo que tenía para entrar deja de servir.
+ * `correo` es el que se enseñó al confirmar: si ya cambió, la base lo rechaza.
+ */
+export async function nombrarAdministrador(orgId: string, usuarioId: string, correo: string): Promise<void> {
+  exigirSenal()
+  const { error } = await createClient().rpc('asignar_primer_administrador', { p_org: orgId, p_cuenta: usuarioId, p_correo: correo })
+  if (error) throw esFalloDeRed(error) ? new Error('No hubo respuesta del servidor. Puede que sí se haya nombrado: cierra y vuelve a abrir «Nombrar administrador» antes de repetirlo.') : error
+}
+
+/** Si la base rechazó el nombramiento porque el correo ya no es el que se enseñó. */
+export function cambioElCorreo(fallo: unknown): boolean {
+  return mensajeDeError(fallo).startsWith('El correo de acceso de esa persona no es el que confirmaste')
+}
+
+/** Los `id` de las cuentas de clientes que son, o fueron, de una empresa de plataforma [F06·B5]. */
+export async function cuentasDePlataforma(): Promise<string[]> {
+  const { data, error } = await createClient().rpc('cuentas_de_plataforma')
+  if (error) throw error
+  return data ?? []
 }
 
 /** Cambia el correo con el que esa cuenta entra. Cierra sus sesiones; su contraseña sigue. */

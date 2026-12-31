@@ -19,6 +19,9 @@ Te la crea el dueño desde *Admin → Usuarios*, y te entrega una **contraseña
 temporal**. Al entrar con ella, la app te pide poner una propia antes de nada;
 después la puedes cambiar cuando quieras en *Admin → Mi cuenta*.
 
+¿La olvidaste? En la pantalla de entrada, **Olvidé mi contraseña**: te llega una liga
+a tu correo para poner otra. Sirve una sola vez y dura una hora.
+
 Si tu rol lo exige, la app también te va a pedir que enroles
 un **segundo factor** con una aplicación de autenticación (Google Authenticator,
 Authy, 1Password…). No es opcional y no se puede saltar.
@@ -343,20 +346,40 @@ mientras falte alguno, y en el **Programa anual** el renglón dice **Impartido**
    privada se cierra la sesión al cambiar de pantalla; entra con el correo nuevo y
    la misma contraseña, y con el anterior **no tiene que dejarte**.
    ⚠️ necesita la migración `G11`.
-4. En **Admin → Configuración**, sube el logotipo y cambia el plazo de *NC
+4. En la ventana privada, **cierra sesión** y pulsa **Olvidé mi contraseña**. Escribe el
+   correo de esa cuenta y abre la liga que llega. La página pide pulsar un botón, y después
+   la contraseña nueva: antes de guardarla, escribe a mano `/cartera` en la
+   dirección y **no tiene que dejarte**. Guárdala y entra con ella. Abre otra vez la misma liga:
+   dice que **ya se usó**. Pide otra con un correo inventado: contesta **lo mismo**. ⚠️
+   necesita `G12` y `J06`.
+5. **Nombrar administrador.** ⚠️ Sólo con un **socio DEV**, con su segundo factor, y una empresa **de prueba** ya convertida a
+   plataforma. No hay pantalla para convertirla: pídesela al dueño. Da de alta una cuenta con rol *cliente* y un correo tuyo, y en
+   **Admin → Usuarios** pulsa **Nombrar administrador** en ella. Elige la empresa: te enseña la persona, la empresa y con
+   qué correo entra. Confirma: dice **«Ya es administrador»** y cómo entrar. Con la contraseña temporal **no tiene que
+   dejarte**; con **Olvidé mi contraseña**, sí. Repite con otra cuenta y la misma empresa: dice que **ya tuvo
+   administrador**. ⚠️ necesita `G12` y `J06`.
+6. **Gente**, con el administrador que nombraste en el paso 5, en computadora y en teléfono. Entra, activa su segundo
+   factor y abre **Mi empresa**. **Dar de alta** a alguien con otro correo tuyo: te da un mensaje para mandárselo, sin contraseña.
+   Síguelo en otra ventana privada: tiene que entrar. Con su sesión abierta, pulsa **Dar de baja**: al cambiar de pantalla
+   **la saca**, y no la deja volver. **Reactivar**: entra otra vez. **Correo**: entra con el nuevo, no con el anterior. En
+   tu propio renglón **no hay botones**. Pon el teléfono en modo avión con el alta a medias: dice que no hay conexión y **lo
+   escrito sigue ahí**; al quitarlo, la lista se recarga sola. Cierra el alta con algo escrito: **pregunta antes**. Con un socio, en
+   **Admin → Usuarios**, da de **Baja** a ese administrador: si es el único activo, **no te deja** y dice por qué. En **Gente**,
+   abajo, **Qué ha cambiado** cuenta cada paso. ⚠️ necesita `G13`.
+7. En **Admin → Configuración**, sube el logotipo y cambia el plazo de *NC
    menor* a 20. Guarda: tiene que salir **«Guardado.»** y quedarse ahí hasta que
    edites otra vez. Repite con otro dato **en modo avión**: dice **«Guardado en
    este aparato…»**, y al volver la señal cambia solo a «Guardado.».
-5. En una auditoría, levanta un hallazgo *NC menor*: la fecha compromiso tiene
+8. En una auditoría, levanta un hallazgo *NC menor*: la fecha compromiso tiene
    que salir **puesta**, a 20 días hábiles, y decir de dónde sale. Cambia el tipo
    a *NC mayor*: la fecha se mueve sola. Escríbela a mano y vuelve a cambiar el
    tipo: **ya no se mueve**.
-6. Imprime el informe **en modo avión**: tiene que salir con el logotipo.
+9. Imprime el informe **en modo avión**: tiene que salir con el logotipo.
 
 **Qué tiene que pasar además:** con un consultor, **Admin** no enseña la pestaña
 *Usuarios*, y *Configuración* se ve pero no se puede guardar. Con una cuenta
 **DEV** tampoco, aunque sea de socio: la pantalla dice que es la configuración real
-de la firma. Los pasos 4 a 6 se hacen con un socio real.
+de la firma. Los pasos 7 a 9 se hacen con un socio real.
 
 ### J · El buscador  📱💻 · ⚠️ necesita la migración `G00`
 

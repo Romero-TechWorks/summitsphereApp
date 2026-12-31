@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { DESTINOS_BARRA_INFERIOR, estaActivo } from '@/lib/navegacion'
+import { destinosDe, estaActivo } from '@/lib/navegacion'
+import { useMiAcceso } from '@/components/empresa/useMiAcceso'
 
 /**
  * Navegación del teléfono. **Cinco destinos, y no hay un sexto.**
@@ -18,6 +19,7 @@ import { DESTINOS_BARRA_INFERIOR, estaActivo } from '@/lib/navegacion'
  */
 export default function BottomNav() {
   const ruta = usePathname()
+  const { administra } = useMiAcceso()
 
   return (
     <nav
@@ -35,7 +37,7 @@ export default function BottomNav() {
         display: 'flex',
       }}
     >
-      {DESTINOS_BARRA_INFERIOR.map(({ href, etiquetaCorta, etiqueta, Icono }) => {
+      {destinosDe(administra).filter((d) => d.enBarraInferior).map(({ href, etiquetaCorta, etiqueta, Icono }) => {
         const activo = estaActivo(href, ruta)
         return (
           <Link

@@ -26,6 +26,24 @@ test('evento de Sentry: el token no aparece en ningún lado y la petición pierd
   assert.deepEqual(limpio.request, { url: 'https://app.x/c/[token]', method: 'GET' })
 })
 
+test('código de la liga de contraseña: no sale en la dirección, codificado, en un JSON ni como dato', () => {
+  assert.equal(taparToken('https://app.x/restablecer#token_hash=SECRETO'), 'https://app.x/restablecer#token_hash=[token]')
+  assert.equal(taparToken('/restablecer?a=1&token_hash=pkce_SECRETO&type=recovery'), '/restablecer?a=1&token_hash=[token]&type=recovery')
+  assert.equal(taparToken('/login?ir=%2Frestablecer%23token_hash%3DSECRETO%26x%3D1'), '/login?ir=%2Frestablecer%23token_hash%3D[token]%26x%3D1')
+  const evento = {
+    message: 'falló {"token_hash":"SECRETO"}',
+    request: { url: 'https://app.x/restablecer#token_hash=SECRETO', method: 'GET', headers: { referer: 'https://app.x/restablecer#token_hash=SECRETO' } },
+    breadcrumbs: [{ category: 'navigation', data: { from: '/restablecer#token_hash=SECRETO', to: '/restablecer' } }],
+    contexts: { trace: { data: { 'url.full': 'https://app.x/restablecer#token_hash=SECRETO' } } },
+    extra: { token_hash: 'SECRETO', cuerpo: JSON.stringify({ x: JSON.stringify({ token_hash: 'SECRETO' }) }) },
+  }
+  const limpio = limpiarEventoSentry(evento)
+  assert.ok(!JSON.stringify(limpio).includes('SECRETO'))
+  assert.equal(limpio.request.method, 'GET')
+  assert.ok(!JSON.stringify(limpiarBreadcrumb({ data: { to: '/restablecer#token_hash=SECRETO' } })).includes('SECRETO'))
+  assert.equal(taparToken('falta token_hash'), 'falta token_hash')
+})
+
 test('evento de la API de envío: sin cuerpo, query, cabeceras ni cookies', () => {
   const evento = {
     request: { url: 'https://app.x/api/cuestionarios/enviar', method: 'POST', data: '{"token":"COD","respuestas":{}}', query_string: 'a=1', headers: { 'x-forwarded-for': '1.2.3.4' } },

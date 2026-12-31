@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { queryKeys } from '@/lib/query/keys'
 import { obtenerUsuarioActual } from '@/lib/queries/usuarios'
-import { DESTINOS, estaActivo } from '@/lib/navegacion'
+import { DESTINO_EMPRESA, DESTINOS, estaActivo } from '@/lib/navegacion'
 import EstadoConexion from '@/components/layout/EstadoConexion'
 import BuscadorGlobal from '@/components/layout/BuscadorGlobal'
 import Logo from '@/components/ui/Logo'
@@ -42,7 +42,7 @@ export default function Navbar({ isMobile }: { isMobile: boolean }) {
     queryFn: obtenerUsuarioActual,
   })
 
-  const destino = DESTINOS.find((d) => estaActivo(d.href, ruta))
+  const destino = [...DESTINOS, DESTINO_EMPRESA].find((d) => estaActivo(d.href, ruta))
 
   async function salir() {
     setSaliendo(true)

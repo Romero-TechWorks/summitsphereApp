@@ -49,22 +49,22 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (falloDestino) return error(500, falloDestino.message)
     if (!destino || !puedeAdministrar(llamante, destino)) return error(404, 'Esa cuenta no existe.')
 
-    const { error: falloAuth } = await admin.auth.admin.updateUserById(id, {
-      ban_duration: activo ? 'none' : BLOQUEO,
-    })
-    if (falloAuth) return error(500, mensajeDeError(falloAuth))
-
+    // ⚠️ Primero la ficha, también al dar de baja: es la que puede decir que no —al único administrador de una empresa
+    // de plataforma no lo da de baja Summit, y a quien dio de baja su empresa no la reactiva [F06·B2]—. Al revés, un
+    // rechazo dejaría la cuenta bloqueada. Con la ficha de baja ya no lee nada, aunque lo demás falle.
     const { data: fila, error: falloPerfil } = await admin
       .from('usuarios')
       .update({ activo })
       .eq('id', id)
       .select()
       .single()
-    if (falloPerfil) {
-      return error(
-        500,
-        `La cuenta quedó ${activo ? 'desbloqueada' : 'bloqueada'}, pero su perfil no se actualizó: ${falloPerfil.message}`,
-      )
+    if (falloPerfil) return error(falloPerfil.code === '42501' ? 403 : 500, falloPerfil.message)
+
+    const { error: falloAuth } = await admin.auth.admin.updateUserById(id, { ban_duration: activo ? 'none' : BLOQUEO })
+    if (falloAuth) {
+      return error(500, activo
+        ? `Su ficha quedó activa, pero la cuenta sigue bloqueada: ${mensajeDeError(falloAuth)}. Dala de baja y reactívala otra vez.`
+        : `Quedó dada de baja y ya no ve nada, pero su cuenta no se bloqueó: ${mensajeDeError(falloAuth)}. Reactívala y dala de baja otra vez.`)
     }
 
     const bitacora = await anotar(

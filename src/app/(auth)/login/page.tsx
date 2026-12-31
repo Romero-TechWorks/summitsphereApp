@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { registrarInicioSesion } from '@/lib/queries/sesion'
@@ -201,6 +202,10 @@ export default function PaginaLogin() {
           >
             Entrar
           </Button>
+
+          <Link href="/recuperar" style={{ alignSelf: 'center', padding: '6px 8px', fontSize: 13, color: 'var(--texto)' }}>
+            Olvidé mi contraseña
+          </Link>
         </form>
 
         <p style={{ marginTop: 18, fontSize: 12, color: 'var(--texto-dim)', textAlign: 'center' }}>

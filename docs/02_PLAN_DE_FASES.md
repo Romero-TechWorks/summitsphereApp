@@ -211,7 +211,12 @@ Migraciones `20261227120000` a `20261227160000`. **Las reglas vigentes: `docs/08
 | **4 · Cierre** | `T16` revisión final · `T17` firma | 14 – 15 ene |
 
 - ⚠️ **En una empresa de plataforma, Summit no cambia el correo de nadie.** La contraseña se recupera por correo: quien
-  pudiera cambiarlo entraría a la cuenta.
+  pudiera cambiarlo entraría a la cuenta. El de la gente lo cambia su administrador (`T41`).
+- **Nombrar administrador** (decisión del dueño, 29 dic 2026): Summit sólo si nadie ha administrado la empresa **desde
+  que se convirtió**, aunque quien la administraba se haya ido antes. Si no, un socio podría dar de baja al administrador, nombrar a otro y autorizarse el
+  soporte. A los demás les devuelve el acceso su administrador.
+- **Si el único administrador pierde su correo:** contraseña temporal de un socio, y entra con su segundo factor. Si pierde
+  los dos, sólo la consola SQL, por el dueño.
 - **El servicio de correo se adelanta desde la Fase 09**, sólo para las ligas de acceso. Los avisos por correo siguen en
   `F09·B5`.
 
@@ -297,7 +302,7 @@ de la firma. `G06` Las cuatro sesiones. `G07` Los datos de los 2 pilotos.
 `G08` Segundo factor de todo el personal, antes de la primera empresa de plataforma.
 `G09` y `G10` ✅ Corte de accesos y bitácora legible, aplicados.
 `J04` Aviso de privacidad y contrato de datos, **antes de que entre un piloto**.
-`J06` Elegir el servicio de correo, **antes de `T48`**.
+`J06` Configurar Resend, el servicio de correo, **antes de probar `T48`**.
 `G03` (facturación) y `G05` (comercial y finanzas): ⏸️ **pospuestas**.
 
 ---
