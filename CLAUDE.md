@@ -21,11 +21,10 @@ de dominio cuelga de una `org_id`. Ver §Reglas críticas, regla 1.
 
 ## Estado actual
 
-- **Construido y en producción (29 dic 2026):** fases 00 a 05, los cuestionarios NOM-035 y, de la Fase 06, `B1` (acceso
-  seguro), `B4` (buscador) y `B5` (administración y bitácora legible). De `F06·B2`, la tanda 1, los
-  candados. Son 31 migraciones aplicadas, hasta `20261229120000`.
-- **Construido, se publica con `G12` y `G13` (`docs/09`):** la tanda 2 de `F06·B2`, las cuentas: «Olvidé mi contraseña»,
-  nombrar administrador y la pantalla «Gente» (`/empresa`). Trae las migraciones 32 y 33.
+- **Construido y en producción (30 dic 2026):** fases 00 a 05, los cuestionarios NOM-035 y, de la Fase 06, `B1` (acceso
+  seguro), `B4` (buscador) y `B5` (administración y bitácora legible). De `F06·B2`, la tanda 1,
+  los candados, y la tanda 2, las cuentas: «Olvidé mi contraseña», nombrar administrador y la pantalla «Gente» (`/empresa`).
+  Son 33 migraciones aplicadas, hasta `20261231120000`.
 - **Sigue:** la tanda 3 de `F06·B2`, la pantalla del cliente. El orden es **06 → 09 → 07 → 08** y manda
   [`docs/02_PLAN_DE_FASES.md`](docs/02_PLAN_DE_FASES.md).
 - ⚠️ **El cliente entra con cuenta, no por enlace.** `/portal/[token]` no se construye.

@@ -922,7 +922,7 @@ select has_table_privilege('postgres', 'auth.users', 'UPDATE') and has_table_pri
 
 **(c) Prueba:** `docs/12`, recorrido I, paso 3, con una cuenta de pruebas.
 
-### `G12` — Aplicar «Olvidé mi contraseña» y nombrar administrador · **Bloquea: publicar `T48`** · 🆕 (29 dic 2026)
+### `G12` — Aplicar «Olvidé mi contraseña» y nombrar administrador · ✅ **APLICADA** (30 dic 2026) · falta la prueba, (e)
 
 `20261230120000_recuperar_acceso.sql`, la **trigésima segunda**. Agrega dos columnas, funciones, dos triggers en `auth` y
 uno en las asignaciones; no toca datos. Qué hace: `docs/08` §5. **En este orden:** `J06` (a) a (e), la migración, la app y la plantilla.
@@ -946,7 +946,7 @@ plataforma dan error hasta aplicarla.
 
 **(e) Prueba:** `docs/12`, recorrido I, pasos 4 y 5, con cuentas de pruebas.
 
-### `G13` — Aplicar «Gente»: el administrador maneja a la suya · **Bloquea: publicar `T41`** · 🆕 (30 dic 2026)
+### `G13` — Aplicar «Gente»: el administrador maneja a la suya · ✅ **APLICADA** (30 dic 2026) · falta la prueba, (c)
 
 `20261231120000_gente_de_la_empresa.sql`, la **trigésima tercera**, después de `G12`. Agrega funciones y triggers; no toca datos.
 Qué hace: `docs/08` §5.
@@ -1002,7 +1002,7 @@ con cada empresa (LFPDPPP).
 
 Quién la hace, cuándo y con qué criterio se da por aprobada.
 
-### `J06` — Configurar el servicio de correo · **Bloquea: probar y publicar `T48`** · ⏳ elegido Resend, falta configurarlo (29 dic 2026)
+### `J06` — Configurar el servicio de correo · ✅ **CONFIGURADO** con Resend (30 dic 2026) · falta ver llegar un correo
 
 Para que un cliente recupere su acceso sin que Summit conozca su contraseña, Supabase le manda una liga por correo a través
 de **Resend**. La llave va sólo en Supabase: ni en Vercel, ni en `.env.local`, ni en el chat.
@@ -1021,7 +1021,7 @@ una sola vez.
 
 | Campo | Valor |
 |---|---|
-| Sender email | `no-responder@<el subdominio verificado>` |
+| Sender email | `no-responder@acceso.summit-sphere.com`: lo que va después de la `@` tiene que ser el dominio verificado en Resend |
 | Sender name | `SummitApp` |
 | Host · Port | `smtp.resend.com` · `465` |
 | Username | `resend` |

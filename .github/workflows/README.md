@@ -106,6 +106,7 @@ después.
 | `server version mismatch` | El runner usó psql 16. El paso que agrega `/usr/lib/postgresql/17/bin` al PATH no corrió |
 | `password authentication failed` | La contraseña trae símbolos sin escapar dentro de la URL |
 | El respaldo pesa 400 bytes | El script lo detecta y falla a propósito. Credenciales caducadas |
+| `db diff` marca deriva y el PR trae migraciones | Todavía no se aplican. Si todo lo que lista viene de ellas, aplícalas y repite el trabajo; no generes otra migración |
 | `db diff` marca deriva y nadie tocó nada | Alguien sí tocó algo desde el SQL Editor. Genera la migración con `supabase db diff -f <nombre>` |
 | `rls-check` falla en una tabla nueva | Falta su política. No es un pendiente: es una fuga |
 | `aislamiento` falla en «TRUNCATE o TRIGGER» | Faltan por aplicar las migraciones que dice el mensaje, o alguien repitió un `grant all on all tables` |
