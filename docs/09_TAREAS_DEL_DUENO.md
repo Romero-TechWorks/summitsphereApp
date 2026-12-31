@@ -839,7 +839,7 @@ consultoría o sólo usará la plataforma (`POR-8`, `POR-9`).
 
 En una empresa de plataforma, Summit entra sólo con soporte autorizado. ⚠️ **Hay algo que la base
 no puede impedir:** Summit administra las cuentas de su gente. Podría tomar una que no tenga segundo
-factor, crear otra, o usar la primera contraseña del administrador de la empresa. Lo acotan tres
+factor, crear otra, o nombrar administrador con un correo que no sea de esa persona. Lo acotan tres
 medidas (el detalle, en `docs/08` §5):
 
 1. **Todo el personal de Summit activa su segundo factor** antes de la primera empresa de plataforma.
@@ -853,8 +853,8 @@ select u.nombre, u.correo, u.rol
                     where f.user_id = u.id and f.status = 'verified');
 ```
 
-2. **Cada administrador de una empresa activa el suyo durante el alta**, con la persona presente. Hasta
-   entonces, Summit conoce su contraseña temporal.
+2. **Cada administrador de una empresa se nombra con la persona presente**: confirma su correo, pone su contraseña con la
+   liga y activa el suyo.
 3. **Se le explica a Summit en la sesión 3** (`docs/15` §5).
 
 ### `G09` — Aplicar el corte de accesos al convertir · **Bloquea: convertir una empresa a plataforma** · ✅ aplicada (28 dic 2026)
@@ -864,7 +864,7 @@ hace: `docs/08` §4 y §5. **Lo que sigue vigente:**
 
 - ⚠️ Ninguna empresa se convierte a plataforma antes del **30 dic 2026**: las ligas de subida pedidas antes de aplicarla
   siguen vivas hasta que vencen.
-- ⚠️ Ninguna que **ya tenga cuentas**, hasta `F06·B2`: su gente se quedaría sin forma de entrar.
+- ⚠️ Ninguna que **ya tenga cuentas**, hasta cerrar `F06·B2`: a su gente se le devuelve el acceso con `G12` y la pantalla de `T41`.
 
 **(a) Si un día nadie puede subir archivos** (*«new row violates row-level security policy»*), revisa si Storage sigue
 informando la operación. Sólo lee; `veces` debe ser mayor que 0:
@@ -921,6 +921,47 @@ select has_table_privilege('postgres', 'auth.users', 'UPDATE') and has_table_pri
 **(b) Aplica las dos y después publica la app.** Al revés no se rompe nada: sólo falla «Cambiar correo de acceso».
 
 **(c) Prueba:** `docs/12`, recorrido I, paso 3, con una cuenta de pruebas.
+
+### `G12` — Aplicar «Olvidé mi contraseña» y nombrar administrador · **Bloquea: publicar `T48`** · 🆕 (29 dic 2026)
+
+`20261230120000_recuperar_acceso.sql`, la **trigésima segunda**. Agrega dos columnas, funciones, dos triggers en `auth` y
+uno en las asignaciones; no toca datos. Qué hace: `docs/08` §5. **En este orden:** `J06` (a) a (e), la migración, la app y la plantilla.
+
+**(a) Antes**, en el editor SQL. Sólo lee; las tres columnas deben decir `true`. Si alguna dice `false`, no la apliques y
+avísale a Monik:
+
+```sql
+select has_table_privilege('postgres', 'auth.mfa_amr_claims', 'TRIGGER') and has_table_privilege('postgres', 'auth.one_time_tokens', 'TRIGGER') as candados,
+       has_table_privilege('postgres', 'auth.sessions', 'SELECT') and has_table_privilege('postgres', 'auth.flow_state', 'SELECT') as sesiones,
+       (select rolbypassrls from pg_roles where rolname = 'postgres') as sin_rls;
+```
+
+**(b) En Supabase**, *Authentication* → *Sign In / Providers* → *Email*: *Secure email change* **encendido**, y *Email OTP
+Expiration* en `3600` (la liga dura una hora). No cambies el primero después.
+
+**(c) Aplica la migración y luego publica la app.** Al revés, «Nombrar administrador» y la contraseña temporal de un cliente de
+plataforma dan error hasta aplicarla.
+
+**(d) Pega la plantilla** de `J06`, (f). ⚠️ Antes de publicar la app no: la liga abriría una página que no existe.
+
+**(e) Prueba:** `docs/12`, recorrido I, pasos 4 y 5, con cuentas de pruebas.
+
+### `G13` — Aplicar «Gente»: el administrador maneja a la suya · **Bloquea: publicar `T41`** · 🆕 (30 dic 2026)
+
+`20261231120000_gente_de_la_empresa.sql`, la **trigésima tercera**, después de `G12`. Agrega funciones y triggers; no toca datos.
+Qué hace: `docs/08` §5.
+
+**(a) Antes**, en el editor SQL. Sólo lee; las dos columnas deben decir `true`. Si alguna dice `false`, no la apliques y
+avísale a Monik:
+
+```sql
+select has_table_privilege('postgres', 'auth.users', 'INSERT') and has_table_privilege('postgres', 'auth.users', 'UPDATE') as cuentas,
+       has_table_privilege('postgres', 'auth.identities', 'INSERT') and has_table_privilege('postgres', 'auth.identities', 'UPDATE') as identidades;
+```
+
+**(b) Aplica la migración y luego publica la app.** Al revés sólo falla la pantalla «Gente», que hoy no ve nadie.
+
+**(c) Prueba:** `docs/12`, recorrido I, paso 6, con cuentas de pruebas.
 
 ---
 
@@ -989,8 +1030,30 @@ una sola vez.
 **(e) Comprueba** en *Authentication* → *URL Configuration* que *Site URL* sea la dirección real de producción: con ella se
 arma la liga.
 
-⚠️ **La plantilla del correo no se toca todavía:** la escribe `T48`, y se pega aquí después de publicarlo. Con SMTP propio,
-Supabase manda hasta 30 correos por hora; Resend gratis, 100 al día y 3,000 al mes. El mismo servicio servirá para los avisos
+**(f) La plantilla**, después de publicar la app (`G12`): *Authentication* → *Email* → *Templates* → *Reset password*. Asunto:
+`Pon tu contraseña nueva de SummitApp`. Cuerpo, tal cual:
+
+```html
+<div style="max-width:480px;margin:0 auto;padding:24px;font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#0b1f33">
+  <p style="font-size:20px;font-weight:bold;margin:0 0 16px">SummitApp</p>
+  <p>Hola:</p>
+  <p>Alguien pidió poner una contraseña nueva para la cuenta que entra con este correo. Si fuiste tú, sigue aquí:</p>
+  <p style="margin:24px 0">
+    <a href="{{ .SiteURL }}/restablecer#token_hash={{ .TokenHash }}"
+       style="background:#0b1f33;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:bold">Poner mi contraseña</a>
+  </p>
+  <p>La liga sirve una sola vez y vence en una hora. Si pides otra, sólo sirve la última.</p>
+  <p>Si no fuiste tú, ignora este correo: tu contraseña sigue igual. No le reenvíes la liga a nadie; Summit nunca te la va a pedir.</p>
+  <p style="font-size:13px;color:#55677a">¿El botón no abre? Copia esta dirección en tu navegador:<br>
+    <span style="word-break:break-all">{{ .SiteURL }}/restablecer#token_hash={{ .TokenHash }}</span></p>
+</div>
+```
+
+⚠️ No cambies `{{ .SiteURL }}/restablecer#token_hash={{ .TokenHash }}` por `{{ .ConfirmationURL }}`: ésa se gasta sola cuando un
+filtro de correo la revisa. *Site URL* va **sin diagonal al final**. El correo no lleva nombres, empresa ni datos del
+expediente: déjalo así.
+
+Con SMTP propio, Supabase manda hasta 30 correos por hora; Resend gratis, 100 al día y 3,000 al mes. El mismo servicio servirá para los avisos
 de `F09·B5`.
 
 ---

@@ -10,10 +10,15 @@ import {
   actualizarPerfil,
   cambiarActivoCuenta,
   cambiarCorreoDeAcceso,
+  cambioElCorreo,
+  cuentasDePlataforma,
   darDeAltaCuenta,
+  empresasParaNombrar,
   listarCuentas,
+  nombrarAdministrador,
   nuevaContrasenaTemporal,
   obtenerUsuarioActual,
+  type EmpresaParaNombrar,
   type Usuario,
 } from '@/lib/queries/usuarios'
 import { useEnLinea } from '@/lib/offline/estado'
@@ -33,6 +38,7 @@ import { IconoEquipo } from '@/components/ui/Iconos'
 const FORM_ALTA = 'form-alta-cuenta'
 const FORM_PERFIL = 'form-perfil-cuenta'
 const FORM_CORREO = 'form-correo-cuenta'
+const FORM_NOMBRAR = 'form-nombrar-administrador'
 
 type Dialogo =
   | { tipo: 'alta' }
@@ -40,6 +46,8 @@ type Dialogo =
   | { tipo: 'confirmar-contrasena'; usuario: Usuario }
   | { tipo: 'confirmar-baja'; usuario: Usuario }
   | { tipo: 'correo'; usuario: Usuario; nuevo: string; confirmar: boolean }
+  | { tipo: 'nombrar'; usuario: Usuario; empresas: EmpresaParaNombrar[]; elegida: EmpresaParaNombrar | null }
+  | { tipo: 'nombrado'; usuario: Usuario; en: EmpresaParaNombrar }
   | { tipo: 'contrasena'; nombre: string; correo: string; contrasena: string; nueva: boolean }
   | null
 
@@ -59,6 +67,9 @@ type Dialogo =
  * - **Nombre, teléfono, rol y certificaciones** → la cola, como cualquier fila.
  *   El RLS y `proteger_rol_usuario()` ya deciden quién puede.
  *
+ * - **Nombrar administrador** de una empresa de plataforma [F06·B2] → la base, con la
+ *   sesión del socio: ella decide si se puede. La persona entra con «Olvidé mi contraseña».
+ *
  * ⚠️ **La asignación a clientes NO está aquí**, sigue en la pestaña Equipo de
  * cada expediente: se decide mirando al cliente, no a la persona (F01·B1).
  */
@@ -73,6 +84,8 @@ export default function PanelUsuarios() {
 
   const { data: yo } = useQuery({ queryKey: queryKeys.usuario.actual(), queryFn: obtenerUsuarioActual })
   const cuentas = useQuery({ queryKey: queryKeys.admin.usuarios(), queryFn: listarCuentas })
+  // Cuelga de la lista: se vuelve a pedir con ella.
+  const plataforma = useQuery({ queryKey: [...queryKeys.admin.usuarios(), 'plataforma'], queryFn: cuentasDePlataforma, enabled: yo?.rol === 'socio' })
 
   function refrescar() {
     void cliente.invalidateQueries({ queryKey: queryKeys.admin.usuarios() })
@@ -135,6 +148,22 @@ export default function PanelUsuarios() {
     setDialogo(null)
   })
 
+  const abrirNombrar = (u: Usuario) => correr(async () => {
+    const empresas = await empresasParaNombrar(u.id)
+    setDialogo({ tipo: 'nombrar', usuario: u, empresas, elegida: null })
+  })
+
+  const nombrar = (u: Usuario, en: EmpresaParaNombrar) => correr(async () => {
+    try {
+      await nombrarAdministrador(en.org_id, u.id, en.correo)
+    } catch (fallo) {
+      // Otro socio le cambió el correo mientras tanto: se vuelve a pedir, para confirmar sobre el de hoy.
+      if (cambioElCorreo(fallo)) setDialogo({ tipo: 'nombrar', usuario: u, empresas: await empresasParaNombrar(u.id), elegida: null })
+      throw fallo
+    }
+    setDialogo({ tipo: 'nombrado', usuario: u, en })
+  })
+
   const lista = cuentas.data ?? []
 
   return (
@@ -170,6 +199,11 @@ export default function PanelUsuarios() {
                 <Button variante="fantasma" tamano="sm" onClick={() => { setError(null); setDialogo({ tipo: 'perfil', usuario: u }) }}>
                   Editar
                 </Button>
+                {!soyYo && u.activo && u.rol === 'cliente' && (
+                  <Button variante="fantasma" tamano="sm" disabled={ocupado} onClick={() => void abrirNombrar(u)}>
+                    Nombrar administrador
+                  </Button>
+                )}
                 {!soyYo && u.activo && (
                   <Button variante="fantasma" tamano="sm" onClick={() => { setError(null); setDialogo({ tipo: 'confirmar-contrasena', usuario: u }) }}>
                     Contraseña
@@ -288,9 +322,72 @@ export default function PanelUsuarios() {
           <FormularioCorreo
             usuario={dialogo.usuario}
             inicial={dialogo.nuevo}
+            dePlataforma={plataforma.data?.includes(dialogo.usuario.id) ?? false}
             alContinuar={(nuevo) => { setError(null); setDialogo({ ...dialogo, nuevo, confirmar: true }) }}
           />
         ))}
+      </Modal>
+
+      {/* ── Nombrar administrador: se elige la empresa, y luego se confirma ── */}
+      <Modal
+        abierto={dialogo?.tipo === 'nombrar'}
+        alCerrar={() => setDialogo(null)}
+        titulo="Nombrar administrador"
+        pie={dialogo?.tipo === 'nombrar' && (
+          <>
+            <Button
+              variante="fantasma"
+              disabled={ocupado}
+              onClick={() => { setError(null); setDialogo(dialogo.elegida ? { ...dialogo, elegida: null } : null) }}
+            >
+              {dialogo.elegida ? 'Regresar' : 'Cancelar'}
+            </Button>
+            {dialogo.elegida ? (
+              <Button key="nombrar" variante="primario" cargando={ocupado} disabled={!enLinea} onClick={() => { if (dialogo.elegida) void nombrar(dialogo.usuario, dialogo.elegida) }}>
+                Nombrar
+              </Button>
+            ) : dialogo.empresas.some((e) => !e.motivo) && (
+              <Button key="continuar" variante="primario" type="submit" form={FORM_NOMBRAR} disabled={!enLinea}>Continuar</Button>
+            )}
+          </>
+        )}
+      >
+        {!enLinea && (
+          <div style={{ marginBottom: 12 }}>
+            <Aviso tono="advertencia">Sin conexión. Nombrar administrador necesita internet.</Aviso>
+          </div>
+        )}
+        {error && <div style={{ marginBottom: 12 }}><Aviso tono="error">{error}</Aviso></div>}
+        {dialogo?.tipo === 'nombrar' && (dialogo.elegida ? (
+          <ConfirmacionAdministrador usuario={dialogo.usuario} en={dialogo.elegida} />
+        ) : (
+          <FormularioNombrar
+            usuario={dialogo.usuario}
+            empresas={dialogo.empresas}
+            alContinuar={(elegida) => { setError(null); setDialogo({ ...dialogo, elegida }) }}
+          />
+        ))}
+      </Modal>
+
+      <Modal
+        abierto={dialogo?.tipo === 'nombrado'}
+        alCerrar={() => setDialogo(null)}
+        titulo="Ya es administrador"
+        pie={<Button variante="primario" onClick={() => setDialogo(null)}>Entendido</Button>}
+      >
+        {dialogo?.tipo === 'nombrado' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, lineHeight: 1.55 }}>
+            <p style={{ margin: 0 }}>
+              <strong>{dialogo.usuario.nombre}</strong> administra <strong>{dialogo.en.empresa}</strong>. Avísale que ya
+              puede entrar, así:
+            </p>
+            <ol style={{ margin: 0, paddingLeft: 20, listStyle: 'decimal' }}>
+              <li>En la pantalla de entrada, <strong>Olvidé mi contraseña</strong>.</li>
+              <li>Escribe <span className="mono" style={{ overflowWrap: 'anywhere' }}>{dialogo.en.correo}</span> y abre la liga que le llega.</li>
+              <li>Pone su contraseña, entra y activa su segundo factor.</li>
+            </ol>
+          </div>
+        )}
       </Modal>
 
       {/* ── Confirmaciones ──────────────────────────────────────────────── */}
@@ -429,10 +526,12 @@ function FormularioPerfil({
 function FormularioCorreo({
   usuario,
   inicial,
+  dePlataforma,
   alContinuar,
 }: {
   usuario: Usuario
   inicial: string
+  dePlataforma: boolean
   alContinuar: (nuevo: string) => void
 }) {
   const [nuevo, setNuevo] = useState(inicial)
@@ -454,6 +553,12 @@ function FormularioCorreo({
       <p style={{ margin: 0, lineHeight: 1.55, overflowWrap: 'anywhere' }}>
         <strong>{usuario.nombre}</strong> entra hoy con {usuario.correo}.
       </p>
+      {dePlataforma && (
+        <Aviso tono="advertencia">
+          Esta cuenta es, o fue, de una empresa de plataforma. Si todavía lo es, Summit no le cambia el correo y aquí se va
+          a rechazar: el de su gente lo cambia el administrador de la empresa, y el de un administrador no se cambia desde la app.
+        </Aviso>
+      )}
       <Input
         etiqueta="Correo nuevo"
         type="email"
@@ -484,6 +589,77 @@ function ConfirmacionCorreo({ usuario, nuevo }: { usuario: Usuario; nuevo: strin
         Se cierran sus sesiones abiertas y dejan de servir las ligas que tuviera pendientes. Entra con el correo
         nuevo y su misma contraseña: avísale tú.
       </p>
+    </div>
+  )
+}
+
+function FormularioNombrar({
+  usuario,
+  empresas,
+  alContinuar,
+}: {
+  usuario: Usuario
+  empresas: EmpresaParaNombrar[]
+  alContinuar: (en: EmpresaParaNombrar) => void
+}) {
+  const libres = empresas.filter((e) => !e.motivo)
+  const [orgId, setOrgId] = useState(libres.length === 1 ? libres[0].org_id : '')
+
+  if (libres.length === 0) {
+    return (
+      <p style={{ margin: 0, lineHeight: 1.55 }}>
+        {empresas.length === 1
+          ? <><strong>{empresas[0].empresa}</strong>: {empresas[0].motivo}.</>
+          : <>No hay ninguna empresa de plataforma donde nombrar a <strong>{usuario.nombre}</strong>: la suya no lo es, o todas ya tuvieron administrador desde que lo son.</>}
+      </p>
+    )
+  }
+
+  return (
+    <form
+      id={FORM_NOMBRAR}
+      onSubmit={(e) => {
+        e.preventDefault()
+        const elegida = libres.find((x) => x.org_id === orgId)
+        if (elegida) alContinuar(elegida)
+      }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+    >
+      <p style={{ margin: 0, lineHeight: 1.55 }}>
+        <strong>{usuario.nombre}</strong> va a administrar la empresa: decide quién entra y si Summit puede darle soporte.
+      </p>
+      <Select
+        etiqueta="Empresa"
+        required
+        value={orgId}
+        onChange={(e) => setOrgId(e.target.value)}
+        marcador="Elige la empresa"
+        ayuda="Sólo salen las de plataforma donde todavía puedes nombrar."
+      >
+        {libres.map((e) => <option key={e.org_id} value={e.org_id}>{e.empresa}</option>)}
+      </Select>
+    </form>
+  )
+}
+
+function ConfirmacionAdministrador({ usuario, en }: { usuario: Usuario; en: EmpresaParaNombrar }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <p style={{ margin: 0, lineHeight: 1.55 }}>
+        Confirma con la empresa que este correo es de esa persona: quien lo reciba será el administrador.
+      </p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 12px', alignItems: 'baseline' }}>
+        <span style={{ fontSize: 13, color: 'var(--texto-dim)' }}>Persona</span>
+        <span style={{ overflowWrap: 'anywhere' }}>{usuario.nombre}</span>
+        <span style={{ fontSize: 13, color: 'var(--texto-dim)' }}>Empresa</span>
+        <span style={{ overflowWrap: 'anywhere' }}>{en.empresa}</span>
+        <span style={{ fontSize: 13, color: 'var(--texto-dim)' }}>Entra con</span>
+        <span className="mono" style={{ overflowWrap: 'anywhere', fontWeight: 700 }}>{en.correo}</span>
+      </div>
+      <Aviso tono="advertencia">
+        Después ya no podrás nombrar a otro, ni cambiarle el correo. Su contraseña actual, también la temporal, deja de
+        servir: pondrá la suya con la liga que le llegue.
+      </Aviso>
     </div>
   )
 }

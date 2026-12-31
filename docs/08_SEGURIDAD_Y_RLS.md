@@ -320,7 +320,9 @@ la tabla. Está comprobado (prueba 42 de `D00`).
   calla, o una que después corre como el dueño. Los triggers que ya existen no lo necesitan para disparar.
 - En `audit_logs`, `hallazgos_historial`, `bitacora_proyecto` y `soportes_autorizados`, `impedir_vaciado()` lo
   rechaza además a cualquiera, también al dueño y por `CASCADE`.
-- En `audit_logs` sólo insertan las funciones de la base y `service_role`. Ninguno de los tres roles tiene `UPDATE`
+- En `audit_logs` sólo insertan las funciones de la base y `service_role`, y éste sólo las dos notas que la app escribe
+  hoy: la de una cuenta (`lib/api/usuarios.ts`) y la del panel de cuestionarios. Una nota nueva se añade en
+  `impedir_bitacora_inventada()` [F06·B2]. Ninguno de los tres roles tiene `UPDATE`
   sobre su secuencia: con `setval()` se frenaría toda escritura.
 
 ⚠️ **`bitacora_legible()` no abre nada que la política cierre** [F06·B5]. Es `SECURITY INVOKER` y además exige
@@ -341,7 +343,8 @@ de plataforma y la partición de pruebas.
   - de un cliente de plataforma, sus inicios de sesión y lo que cambia en su cuenta y sus aparatos, también con soporte.
     Lo que Summit o el sistema hace con ella (alta, rol, contraseña, baja, corte) sí sale.
 - `cuentas_de_plataforma()` le dice a la función cuáles son esas cuentas. Es `DEFINER` porque un socio sin soporte no
-  lee sus asignaciones; da sólo identificadores, y a quien no es socio, nada.
+  lee sus asignaciones; da sólo identificadores, y a quien no es socio, nada. Incluye a quien ya no está en la empresa
+  [F06·B2]: al quitarlo, lo suyo volvía a salir.
 - **No se guarda en el aparato**: ni en IndexedDB (`persistencia.ts`) ni en memoria al salir de la pestaña.
 
 ⚠️ **Una fila que cambia de empresa deja un renglón en cada una, sólo con lo suyo** [F06·B1]. Con uno solo, la
@@ -661,12 +664,8 @@ aunque su token siga vivo. No se le abre una política: se escribe una columna o
     que frena **un token ya emitido**: borrar la sesión no lo invalida, y vive hasta que vence.
   - Si algo falla, la empresa no se convierte. Guardar una que ya era de plataforma no vuelve a cortar.
   - En la bitácora queda un renglón por cuenta, en la empresa: quién, cuándo y a quién, sin ningún secreto.
-  - ⚠️ **Esa gente se queda sin forma de entrar hasta `F06·B2`**, también quien ya era `administrador`. Y a una
-    cuenta cortada que se nombre primer administrador le pasa igual: nómbralo con una cuenta nueva.
-  - ⚠️ **Una empresa que ya tuvo administrador no admite otro después de convertir, ni con una cuenta nueva.** Por
-    eso, hasta `F06·B2` no se convierte ninguna empresa que ya tenga cuentas.
-  - No alcanza a una cuenta que al convertir no era de la empresa. La del primer administrador se crea después, y su
-    primera contraseña es el límite de abajo.
+  - Vuelve a entrar cuando se le devuelve el acceso: abajo, «Devolver el acceso y nombrar administrador».
+  - No alcanza a una cuenta que al convertir no era de la empresa. A ésa se le borra todo al nombrarla administradora.
 - **Antes de convertir una empresa, cierra sus cuestionarios NOM-035 abiertos:** después, nadie de Summit
   puede cerrarlos.
 - **Los cuestionarios NOM-035 quedan fuera del soporte.** Se leen con `cuest_organizaciones()`, no con
@@ -674,16 +673,107 @@ aunque su token siga vivo. No se le abre una política: se escribe una columna o
 - **Avisos:** los crones no crean ninguno para una empresa de plataforma. Los anteriores se leen sólo
   con soporte.
 - **Summit no toca sus asignaciones**, ni con `service_role`. La única escritura es
-  `asignar_primer_administrador()`, si la empresa **nunca** tuvo uno; se busca también en `audit_logs`.
+  `asignar_primer_administrador()`, y no siempre se puede (abajo). Tampoco mientras se convierte: una petición que
+  empezó antes pasa la política con la foto anterior, y la frenan los triggers `usuarios_organizaciones_plataforma` y
+  `…_plataforma_directo`. El segundo reconoce a la función por el rol que escribe (`current_user`), que por la API no se
+  puede fingir. ⚠️ Una función `security definer` nueva que escriba asignaciones lo pasa: revisa ella sus permisos.
 - **`/api/users/[id]/contrasena` rechaza a su gente.** La excepción es el administrador con segundo
   factor **verificado**: sin él, quien reciba la contraseña registraría el suyo y se autorizaría.
-- ⚠️ **Lo que la base no puede impedir:** Summit crea la primera cuenta y conoce su contraseña temporal.
-  Hasta que el administrador entre y active su segundo factor, la separación depende de Summit. Igual con
-  su propio personal: un socio puede tomar la cuenta de alguien que **aún no tiene** segundo factor (o crear
+- ⚠️ **Lo que la base no puede impedir:** Summit escribe el correo de la cuenta que va a nombrar. Si no es de esa
+  persona, quien lo reciba será el administrador: por eso la pantalla enseña el correo de acceso y pide confirmarlo con la
+  empresa. Y con su propio personal: un socio puede tomar la cuenta de alguien que **aún no tiene** segundo factor (o crear
   una), registrar el suyo y pedir soporte con ella. Queda en la bitácora; el administrador ve el nombre y el correo
   de esa cuenta, no quién la usa.
 - «Desde la app» incluye a `service_role`, Auth y Storage: `es_conexion_directa()` los distingue de la
   consola SQL, que es la única vía para regresar una empresa a consultoría.
+
+### Olvidé mi contraseña  [F06·B2]
+
+Sirve para el personal y para los clientes. `/recuperar` pide la liga, Supabase manda el correo y la liga abre
+`/restablecer`, que pone la contraseña. La app no manda el correo ni conoce la llave de Resend.
+
+- **La respuesta es la misma exista o no la cuenta.** Supabase sólo contesta distinto con una que existe en dos casos, el tope
+  de correos (429) y no poder mandarlo (500): la pantalla da el mismo aviso. ⚠️ Quien llame directo a Auth sí los distingue, y
+  un mensaje nuevo en `/recuperar` no puede depender de la cuenta.
+- **La liga abre nuestra página, y se gasta al pulsar el botón**, no al abrirla: los filtros de correo abren las ligas. El
+  código va detrás de `#`, que no llega a ningún servidor, y la página lo quita de la barra al leerlo.
+- **Con la liga no se usa la app hasta poner la contraseña.** `src/proxy.ts` mira en el token con qué se entró: si no fue con
+  contraseña, sólo deja `/restablecer`, y antes `/mfa` si la cuenta tiene segundo factor. Al guardarla se cierran todas sus
+  sesiones y se entra por `/login`. ⚠️ Es un candado de la app. En la base, esa sesión lee lo mismo que la persona: el
+  administrador, nada sin `aal2`; y Auth no deja cambiar la contraseña con un segundo factor sin usar.
+- Una cuenta de baja o cortada recibe el correo, pero su liga no abre.
+
+### Devolver el acceso y nombrar administrador  [F06·B2]
+
+`20261230120000_recuperar_acceso.sql`. **Devolver el acceso no devuelve nada de lo de antes.** En una transacción,
+`levantar_corte()` borra otra vez contraseña, sesiones, factores, ligas y teléfonos de aviso, y sella `levantado_en`. La
+persona entra con «Olvidé mi contraseña»: la primera la pone ella, desde una sesión suya. `service_role` no puede ponérsela
+directo. ⚠️ **Con un rodeo sí:** esa llave pide la liga (`generate_link`), la usa y pone la contraseña sin tener el buzón. Ninguna
+ruta de la app lo hace, y ninguna nueva debe hacerlo: quien tenga la llave puede entrar como una cuenta recién devuelta.
+
+| A quién | Quién | Con qué |
+|---|---|---|
+| Al administrador | Un socio, con `aal2` | Admin → Usuarios → **Nombrar administrador** (`asignar_primer_administrador()`), confirmando el correo de acceso |
+| A los demás | El administrador de su empresa, con `aal2` | `/empresa?tab=gente` (`cliente_devolver_acceso()`), confirmando el correo de acceso |
+
+- **Un token de antes no revive.** A quien se le devolvió el acceso sólo le sirve uno cuya sesión siga abierta en
+  `auth.sessions`. No se comparan horas. ⚠️ Vale para lo del cliente; lo demás sigue leyendo hasta que el token vence.
+- **Summit nombra sólo si nadie ha administrado la empresa desde que se convirtió** (`motivo_sin_nombrar()`). Quien la
+  administraba antes no cuenta, siga cortado o se haya ido. Uno nombrado o puesto después, sí, aunque esté de baja, ya no esté
+  o nunca haya puesto su contraseña. Si no, un socio lo daría de baja, nombraría a otro y se autorizaría el soporte. A los
+  demás administradores cortados se lo devuelve él.
+  - Sale de `audit_logs`, que nadie borra, y cuenta desde la **primera** conversión: regresarla a consultoría y volver a
+    convertirla corta los accesos otra vez, pero no reinicia la cuenta.
+  - ⚠️ Un administrador puesto mientras estuvo de regreso en consultoría también cuenta: después, sólo la consola SQL.
+- **Una cuenta nueva pasa por lo mismo al nombrarla**: su contraseña temporal deja de servir, y también una sesión o un
+  segundo factor que Summit hubiera puesto en ella.
+- Un administrador cortado no cuenta para el soporte: si el único que entra se va, lo vigente se revoca.
+- **Si el administrador pierde su contraseña**, usa la liga. Si además perdió su correo, y ya tiene segundo factor, un socio le da
+  una temporal. ⚠️ Si pierde el correo antes de poner su contraseña, Summit no puede ayudarlo desde la app.
+
+### El administrador maneja a su gente  [F06·B2]
+
+`/empresa?tab=gente` · `20261231120000_gente_de_la_empresa.sql`. Alta, baja, reactivación, rol y correo: cada cosa es una función
+`cliente_*` con la sesión del administrador, sin ruta de API ni `service_role`. La empresa no se manda: la pone la base.
+
+- **Quién:** un `administrador` activo, con `aal2` y sin el acceso cortado. Nadie de Summit, tampoco con soporte. Sobre su propia
+  cuenta, nada: por eso siempre queda al menos uno, el que actúa. Dos a la vez esperan turno en la empresa, y al segundo se
+  le vuelve a preguntar si sigue siendo administrador.
+- **El alta nace sin contraseña** y no manda ningún aviso: la persona la pone con «Olvidé mi contraseña». Un correo que ya existe,
+  en otra empresa o en Summit, se rechaza con el mismo texto que uno mal escrito.
+  ⚠️ Quien administra sí puede deducir que un correo bien escrito ya tiene cuenta; no de quién ni dónde.
+- **La baja corta en la siguiente consulta**, también con la sesión abierta: bloquea la cuenta, cierra sesiones y quita los
+  teléfonos de aviso. No borra nada. Summit puede dar de baja a alguien de una empresa de plataforma, pero **no reactiva a
+  quien dio de baja su empresa**.
+- **En plataforma, Summit no da de baja al único administrador activo**, ni desde la app ni escribiendo en sus tablas por la API,
+  tampoco con `service_role` ni a la vez que él quita al otro. Para una emergencia, la consola SQL. El candado cubre:
+  - **su ficha** (trigger `usuarios_unico_administrador`) y **su asignación** (`proteger_asignacion_de_plataforma()`);
+  - **la empresa** (trigger `organizaciones_particion_plataforma`): una de plataforma no entra ni sale de pruebas (`es_demo`), porque
+    su administrador dejaría de contar. En consultoría sí, sólo con `service_role`; pero no se convierte desde la app
+    si su gente y ella están en particiones distintas;
+  - **bloquearlo o borrarlo en Auth.**
+  - ⚠️ **Límite aceptado: lo demás dentro de Auth, no.** Con la llave de servicio se puede inutilizar una cuenta, por ejemplo
+    cambiándole el `role`: entra, pero su sesión no puede llamar nada, y `tiene_administrador_activo()` la sigue contando.
+    Ninguna ruta de la app lo hace, y ninguna nueva debe hacerlo. Tampoco marcar `es_dev` a otra persona de la empresa: deja
+    de leer y su administrador ya no la ve en «Gente», hasta corregirlo con esa llave o por consola.
+  - Activo es: ficha activa, sin el acceso cortado y sin bloqueo en Auth. Todo está en `tiene_administrador_activo()`.
+  - ⚠️ Bloquear en Auth a un administrador se rechaza mientras su ficha siga activa. Por eso `/api/users/[id]` cambia
+    siempre **primero la ficha** y luego Auth: al revés, un rechazo dejaría la cuenta bloqueada.
+- **El correo** se cambia sólo en plataforma. ⚠️ El de quien administra, **o administró**, la empresa no lo cambia nadie desde la
+  app: si bastara con quitarle el rol, otro administrador se quedaría con su cuenta.
+- **La bitácora es de la empresa** (`cliente_bitacora_gente()`). Sin soporte, Summit no lee nada de esto. Con soporte vigente, la
+  persona autorizada ve en la pantalla las altas y los roles; el cambio de correo no sale ahí, pero sí en `audit_logs`.
+  - **El autor sale con la ficha que tenía cuando lo hizo**, no con la de hoy: si se fue, su nombre actual ya es de otra empresa.
+    El de hoy, sólo de quien sigue en la empresa. ⚠️ Una función `cliente_*` que enseñe un nombre sigue la misma regla.
+  - Del **teléfono de avisos** de un cliente, `audit_logs` guarda sólo de quién es y si está activo: ni el aparato, ni su
+    dirección, ni sus llaves. Lo recorta `registrar_bitacora()`, en cualquier empresa. El del personal se anota completo.
+    ⚠️ Cuenta lo que la persona es **al anotarse**. Si un cliente pasa a ser personal, los renglones de antes siguen
+    recortados, pero al cambiar o borrar ese mismo teléfono se anota completo, con el aparato, la dirección y las llaves que registró
+    cuando era cliente. Lo lee un socio, como el de cualquiera de la firma.
+- **`/login` no puede decir «tu cuenta está dada de baja»**: Auth contesta `user_banned` antes de mirar la contraseña (GoTrue
+  v2.195.0), así que el aviso saldría también con una equivocada y diría qué cuentas existen.
+- ⚠️ **Summit sí ve la ficha** (nombre, correo, rol) en Admin → Usuarios, como la de cualquier cuenta.
+- `usuarios.correo` ya no se escribe por la API: decía un correo y se entraba con otro.
 
 ### El correo de acceso lo cambia Summit  [F06·B2]
 
@@ -707,12 +797,13 @@ El correo de `auth.users` es con lo que se entra y con lo que se comprueba quié
   error, la app no lo regresa, y el aviso lo dice: se corrige desde la consola SQL.
 - **Lo que Auth tuviera a medias no gana**, en clientes y en personal. Si empezó antes de confirmarse el cambio, no
   abre sesión (trigger `correo_sesion`), no toca el correo (`correo_de_acceso`) y **no deja ningún código nuevo**
-  (`correo_codigos`, en `auth.users`, `one_time_tokens`, `flow_state` y `oauth_authorizations`). Una liga pedida justo
-  entonces puede salir al buzón anterior, pero no sirve, salvo en el caso de abajo. La hora está en `correos_cambiados`.
-  ⚠️ Vale también para el segundo siguiente: en él, entrar o pedir una liga da error y se repite.
-  ⚠️ **Riesgo aceptado por Charles (29 dic 2026), hasta `F06-T48`:** el candado compara horas, no a qué correo se mandó la
-  liga. Con Auth saturado, si tarda más de un segundo en escribir una liga pedida justo antes del cambio, esa liga **sí
-  sirve**: llega al buzón anterior y abre la cuenta. Se cierra en T48, antes de la primera cuenta `cliente`.
+  (`correo_codigos`, en `auth.users`, `one_time_tokens`, `flow_state` y `oauth_authorizations`). La hora está en
+  `correos_cambiados`. ⚠️ Vale también para el segundo siguiente: en él, entrar o pedir una liga da error y se repite.
+- **Y si Auth tarda más de ese segundo, tampoco** (`20261230120000`). No depende del reloj:
+  - una liga sólo se guarda si va al correo que la cuenta tiene **hoy** (trigger `correo_liga`, con `relates_to`);
+  - una sesión con contraseña no se abre si la cuenta ya no tiene, ni con el código de una liga ya borrada (`correo_entrada`).
+  - ⚠️ Cuando el personal cambia su propio correo, la liga al buzón nuevo se compara con `email_change`. Cierra el caso porque
+    Auth pide también la del buzón actual: *Secure email change* tiene que seguir **encendido** (`docs/09`, `G12`).
 - Si Auth estrena una columna de códigos, `aislamiento.sh` falla hasta declararla en `CODIGOS_DE_AUTH`.
 - ⚠️ **Un token ya emitido sigue leyendo hasta que vence**: cerrar la sesión no lo invalida (igual que en el corte).
 - ⚠️ **El personal sigue cambiando el suyo por Auth**, con las ligas de confirmación, y `usuarios.correo` se queda con

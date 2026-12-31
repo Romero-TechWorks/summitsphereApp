@@ -212,8 +212,8 @@ Migraciones `20261227120000` a `20261227160000`. **Las reglas vigentes: `docs/08
 
 - ⚠️ **En una empresa de plataforma, Summit no cambia el correo de nadie.** La contraseña se recupera por correo: quien
   pudiera cambiarlo entraría a la cuenta. El de la gente lo cambia su administrador (`T41`).
-- **Nombrar administrador** (decisión del dueño, 29 dic 2026): Summit sólo si la empresa nunca tuvo, o si todos los que tuvo
-  quedaron cortados al convertir. Si no, un socio podría dar de baja al administrador, nombrar a otro y autorizarse el
+- **Nombrar administrador** (decisión del dueño, 29 dic 2026): Summit sólo si nadie ha administrado la empresa **desde
+  que se convirtió**, aunque quien la administraba se haya ido antes. Si no, un socio podría dar de baja al administrador, nombrar a otro y autorizarse el
   soporte. A los demás les devuelve el acceso su administrador.
 - **Si el único administrador pierde su correo:** contraseña temporal de un socio, y entra con su segundo factor. Si pierde
   los dos, sólo la consola SQL, por el dueño.

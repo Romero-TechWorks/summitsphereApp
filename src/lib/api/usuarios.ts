@@ -79,6 +79,20 @@ export async function motivoDePlataforma(
   if (fallo) throw fallo
   if (asignaciones.length === 0) return null
 
+  // Con el acceso cortado no hay contraseña que valga: la base la rechaza. Se dice a quién pedírselo [F06·B2].
+  const { data: cortes, error: falloCortes } = await admin
+    .from('accesos_cortados')
+    .select('org_id')
+    .eq('usuario_id', destino.id)
+    .is('levantado_en', null)
+    .limit(1)
+  if (falloCortes) throw falloCortes
+  if (cortes.length > 0) {
+    return asignaciones.some((a) => a.rol_cliente === 'administrador')
+      ? 'El acceso de esta cuenta se cortó cuando su empresa pasó a plataforma. Si nadie la ha administrado desde entonces, un socio se lo devuelve con «Nombrar administrador»; si no, se lo devuelve su administrador.'
+      : 'El acceso de esta cuenta se cortó cuando su empresa pasó a plataforma. Se lo devuelve el administrador de su empresa.'
+  }
+
   if (asignaciones.some((a) => a.rol_cliente !== 'administrador')) {
     return 'Esta cuenta es de una empresa de plataforma: Summit no puede ponerle contraseña.'
   }

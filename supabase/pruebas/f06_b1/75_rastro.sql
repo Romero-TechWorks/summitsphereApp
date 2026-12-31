@@ -6,8 +6,11 @@
 -- Se borra una fila que ya existe y se vuelve a meter: así no choca con ningún código
 -- único. Luego se cambia CADA columna que se deje. `p_apaga`: los candados que impiden
 -- borrar esa tabla; el rastro se comprueba sin ellos. `p_quien`: una persona sembrada, o
--- `service_role`, que no trae sesión y deja el autor vacío.
-create function prueba.rastro(t regclass, p_org uuid, p_apaga text[], p_quien text) returns jsonb
+-- `service_role`, que no trae sesión y deja el autor vacío. `p_cual`: con cuáles filas, si
+-- la bitácora no las anota todas igual.
+-- ⚠️ Las filas van por su contenido y no por su `id`: hay `id` al azar, y cada corrida
+-- probaría otra fila.
+create function prueba.rastro(t regclass, p_org uuid, p_apaga text[], p_quien text, p_cual text default 'true') returns jsonb
 language plpgsql set search_path = public as $$
 declare
   autor   uuid  := case when p_quien <> 'service_role' then prueba.id(p_quien) end;
@@ -30,7 +33,7 @@ begin
   foreach x in array p_apaga loop execute format('alter table %s disable trigger %I', t, x); end loop;
 
   <<filas>>
-  for fila in execute format('select to_jsonb(x) from %s x %s order by to_jsonb(x)::text', t, case when tiene then format('where org_id = %L', p_org) else '' end) loop
+  for fila in execute format('select to_jsonb(x) from %s x where (%s) %s order by (to_jsonb(x) - ''id'')::text, to_jsonb(x)::text', t, p_cual, case when tiene then format('and org_id = %L', p_org) else '' end) loop
     begin
       m := (select max(id) from audit_logs);
       execute format('delete from %s x where to_jsonb(x) = $1', t) using fila;
@@ -52,7 +55,7 @@ begin
       foreach valor in array array[
           case c.cat when 'S' then format('coalesce(x.%I, '''') || ''x''', c.attname) when 'N' then format('coalesce(x.%I, 0) + 1', c.attname)
                      when 'D' then format('coalesce(x.%I, now()::%s) + interval ''1 day''', c.attname, c.tipo) when 'B' then format('not coalesce(x.%I, false)', c.attname) else 'null' end,
-          format('(select y.%1$I from %2$s y where y.%1$I is distinct from x.%1$I limit 1)', c.attname, t), 'null'] loop
+          format('(select y.%1$I from %2$s y where y.%1$I is distinct from x.%1$I order by y.%1$I::text limit 1)', c.attname, t), 'null'] loop
         begin
           m := (select max(id) from audit_logs);
           execute format('update %s x set %I = (%s)::%s where to_jsonb(x) = $1 returning to_jsonb(x)', t, c.attname, valor, c.tipo) into u using f;
@@ -72,6 +75,16 @@ begin
   return jsonb_build_object('bien', bien, 'mal', mal, 'motivo', motivo);
 end $$;
 
+-- Lo que la bitácora debe guardar de una fila. Del teléfono de aviso de un cliente, sólo de
+-- quién es y si está activo; si cambia de dueño, basta con que uno de los dos sea cliente.
+create function prueba.anotado(t regclass, p_fila jsonb, p_otra jsonb) returns jsonb
+language sql set search_path = public as $$
+  select case when p_fila is not null and t = 'push_suscripciones'::regclass
+                   and exists (select 1 from usuarios u where u.rol = 'cliente' and u.id::text in (p_fila ->> 'usuario_id', p_otra ->> 'usuario_id'))
+              then jsonb_build_object('id', p_fila -> 'id', 'usuario_id', p_fila -> 'usuario_id', 'activa', p_fila -> 'activa')
+              else p_fila end
+$$;
+
 -- Nulo si hay UN renglón con esa operación, su autor, su empresa y la fila exacta de antes
 -- y de después. Si no, qué hay.
 create function prueba.renglon(t regclass, p_op text, p_desde bigint, p_autor uuid, p_antes jsonb, p_despues jsonb) returns text
@@ -82,7 +95,10 @@ declare
   o     text  := case t::text when 'organizaciones' then fila ->> 'id' when 'cuest_lectores_gr1' then null else fila ->> 'org_id' end;
   n     int;
   otros text;
+  v_antes   jsonb := prueba.anotado(t, p_antes, p_despues);
+  v_despues jsonb := prueba.anotado(t, p_despues, p_antes);
 begin
+  p_antes := v_antes; p_despues := v_despues;
   select count(*) filter (where antes is not distinct from p_antes and despues is not distinct from p_despues and usuario_id is not distinct from p_autor
                             and org_id is not distinct from o::uuid and registro_id is not distinct from fila ->> 'id'),
          string_agg(format('antes %s, después %s, autor %s, empresa %s', case when antes is null then 'vacío' when antes = p_antes then 'bien' else 'distinto' end,

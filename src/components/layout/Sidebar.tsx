@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { DESTINOS, estaActivo } from '@/lib/navegacion'
+import { destinosDe, estaActivo } from '@/lib/navegacion'
+import { useMiAcceso } from '@/components/empresa/useMiAcceso'
 import Logo from '@/components/ui/Logo'
 
 export const ANCHO_SIDEBAR = 220
@@ -17,6 +18,7 @@ export const ANCHO_SIDEBAR = 220
  */
 export default function Sidebar() {
   const ruta = usePathname()
+  const { administra } = useMiAcceso()
 
   return (
     <nav
@@ -51,7 +53,7 @@ export default function Sidebar() {
       </Link>
 
       <ul style={{ listStyle: 'none', padding: '10px 8px', display: 'flex', flexDirection: 'column', gap: 2, overflowY: 'auto' }}>
-        {DESTINOS.map(({ href, etiqueta, Icono }) => {
+        {destinosDe(administra).map(({ href, etiqueta, Icono }) => {
           const activo = estaActivo(href, ruta)
           return (
             <li key={href}>

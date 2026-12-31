@@ -289,10 +289,14 @@ igual con señal y sin ella.
 
 ### §7.1 · `src/proxy.ts`
 
-El middleware de Next.js 16 se llama `proxy.ts` y exporta `proxy`. Hace tres
-cosas: refresca la sesión de Supabase, redirige a `/login` sin sesión, y exige
-`aal2` a los roles `socio` y `administracion`, y al `cliente` que administra su
-empresa (lo pregunta a `cliente_mi_acceso()`; el personal no paga esa consulta).
+El middleware de Next.js 16 se llama `proxy.ts` y exporta `proxy`. Hace cinco
+cosas: refresca la sesión de Supabase; redirige a `/login` sin sesión; manda a
+`/contrasena` a quien entró con una temporal; exige `aal2` a los roles `socio` y
+`administracion`, y al `cliente` que administra su empresa (lo pregunta a
+`cliente_mi_acceso()`; el personal no paga esa consulta); y a quien entró con la
+liga de «Olvidé mi contraseña» sólo lo deja llegar a `/restablecer`, pasando antes
+por `/mfa` si tiene segundo factor. Sin sesión sólo existen `/login`, `/recuperar`
+y `/restablecer`.
 
 Su `matcher` **excluye**:
 

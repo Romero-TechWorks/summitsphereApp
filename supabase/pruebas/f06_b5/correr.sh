@@ -53,6 +53,15 @@ psql_c -1 < "$AQUI/10_siembra.sql" >/dev/null
 psql_c -1 < "$MIGS/$NUEVA" || { echo "FALLA $NUEVA"; exit 1; }
 
 SALIDA="$(psql_c < "$AQUI/20_comprobaciones.sql")"
+# Quien deja la empresa, con la función de T24 y con la de T41. Se saca de su migración: aquí no se copia.
+# ROTURA=se_fue no la cambia: tiene que salir con FALLA.
+SALIDA+=$'\n'"$(psql_c -v nueva=0 < "$AQUI/30_quien_se_fue.sql")"
+if [ "${ROTURA:-}" != se_fue ]; then
+  DEF="$(sed -n '/^create or replace function public.cuentas_de_plataforma/,/^\$\$;/p' "$MIGS/20261231120000_gente_de_la_empresa.sql")"
+  [ -n "$DEF" ] || { echo "FALLA no está cuentas_de_plataforma() en la migración de T41"; exit 1; }
+  psql_c <<<"$DEF"
+fi
+SALIDA+=$'\n'"$(psql_c -v nueva=1 < "$AQUI/30_quien_se_fue.sql")"
 
 if [ "${EXPLICA:-0}" = 1 ]; then
   echo "== planes"
@@ -66,4 +75,4 @@ sed '/^$/d' <<<"$SALIDA"
 OK=$(grep -c '^OK' <<<"$SALIDA" || true)
 FALLA=$(grep -c '^FALLA' <<<"$SALIDA" || true)
 echo "== Resultado: $OK OK · $FALLA FALLA"
-[ "$FALLA" = 0 ] && [ "$OK" -ge 101 ]
+[ "$FALLA" = 0 ] && [ "$OK" -ge 106 ]

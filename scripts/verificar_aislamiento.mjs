@@ -69,7 +69,7 @@ const PERSONAS = {
   cli_baja: { rol: 'cliente', baja: true },
   anon: { rol: 'anon' },
 }
-const PLATAFORMA = ['P', 'Q', 'W']
+const PLATAFORMA = ['P', 'Q', 'W', 'Antes']   // Antes: convertida antes de poder devolver accesos [F06·B2]
 const EMPRESAS = ['A', 'B', 'D', 'P']            // las que se atacan, con expediente completo
 const LECTORES_GR1 = { consultor: ['A'], socio: ['B'], socio_dev: ['D'] }   // de consultoría y de su partición
 
@@ -104,13 +104,13 @@ const VISTAS = ['indice_busqueda_global']
 // Las que no se pueden mudar, y por qué. Si una empieza a poderse, o deja de poderse otra,
 // falla hasta revisarla.
 const NO_SE_MUDAN = {
-  accesos_cortados: 'sólo la escribe el corte', cuest_codigos: 'nadie la escribe desde la API', cuest_participantes: 'ni `service_role` cambia su empresa', cuest_respuestas: 'su aplicación la ata a la empresa',
+  accesos_cortados: 'sólo la escriben el corte y quien lo levanta', cuest_codigos: 'nadie la escribe desde la API', cuest_participantes: 'ni `service_role` cambia su empresa', cuest_respuestas: 'su aplicación la ata a la empresa',
   hallazgos_historial: 'es inmutable', soportes_autorizados: 'sólo se escribe por sus funciones',
 }
 
 // ═══ Herramientas ═══════════════════════════════════════════════════════════
 const id = (s) => createHash('md5').update(s).digest('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
-const NOMBRE = Object.fromEntries(['A', 'B', 'D', 'P', 'Q', 'W', 'Z'].map((e) => [id(e), e]))
+const NOMBRE = Object.fromEntries(['A', 'B', 'D', 'P', 'Q', 'W', 'Z', 'Antes'].map((e) => [id(e), e]))
 const espera = (ms) => new Promise((r) => setTimeout(r, ms))
 const lit = (v) => (v === null || v === undefined ? 'null' : `'${String(typeof v === 'object' ? JSON.stringify(v) : v).replace(/'/g, "''")}'`)
 const rango = (n) => Array.from({ length: n }, (_, i) => i)
@@ -310,11 +310,11 @@ async function preparar() {
   }
 
   // Los administradores de P y Q: los nombra un socio, una sola vez, y nadie más.
-  const nombra = (p, e, c) => rpc('asignar_primer_administrador', T[p], { p_org: id(e), p_cuenta: id(c) })
-  for (const p of Object.keys(CUENTAS)) if (!(socio(CUENTAS[p]) && !CUENTAS[p].dev)) {
+  const nombra = (p, e, c) => nombraEn(T[p], id(e), id(c))
+  for (const p of Object.keys(CUENTAS)) if (!(socio(CUENTAS[p]) && !CUENTAS[p].dev && !CUENTAS[p].aal1)) {
     const r = await nombra(p, 'P', 'cli_p_admin')
     // Un socio de pruebas no llega a una empresa real: para él no existe.
-    ok(p, 'nombrar al primer administrador de P', rechazo(r, socio(CUENTAS[p]) ? /no existe o no es de plataforma/ : p === 'anon' ? SIN_PERMISO : /^Sólo un socio/), 'rechazo', visto(r))
+    ok(p, 'nombrar al primer administrador de P', rechazo(r, CUENTAS[p].aal1 && socio(CUENTAS[p]) ? /entra con tu segundo factor/ : socio(CUENTAS[p]) ? /no existe o no es de plataforma/ : p === 'anon' ? SIN_PERMISO : /^Sólo un socio/), 'rechazo', visto(r))
   }
   for (const [e, c, por, motivo] of [['A', 'nuevo', 'en una empresa de consultoría', /no es de plataforma/], ['P', 'consultor_p', 'a alguien de Summit', /cuenta activa con rol/], ['P', 'cli_baja', 'a una cuenta de baja', /cuenta activa con rol/], ['P', 'cli_responsable', 'a alguien de otra empresa', /una sola empresa/]]) {
     const r = await nombra('socio', e, c)
@@ -323,6 +323,10 @@ async function preparar() {
   for (const [e, c] of [['P', 'cli_p_admin'], ['Q', 'cli_q_admin']]) {
     const r = await nombra('socio', e, c)
     if (!ok('socio', `nombrar al primer administrador de ${e}`, r.s < 300, 'entra', visto(r))) throw new Error(`sin administrador en ${e} no se puede seguir`)
+    // Nombrarlo borra con qué entraba [F06·B2]: pone su contraseña con la liga, y sigue como los demás.
+    await recupera(c, id(c))
+    T[`${c}·aal1`] = await entra(c)
+    T[c] = await segundoFactor(T[`${c}·aal1`])
   }
   const r = await nombra('socio_2', 'P', 'cli_p_otra')
   ok('socio_2', 'nombrar a un segundo administrador', rechazo(r, /ya tuvo administrador/), 'rechazo', visto(r))
@@ -761,12 +765,13 @@ async function forma() {
 // ═══ 4 · Funciones ══════════════════════════════════════════════════════════
 // Quién la puede llamar: a = anon, s = con sesión, v = service_role. `''` = nadie.
 const FUNCIONES = {
-  acceso_cortado: '', acceso_de_cliente: '', hallazgos_para_cliente: '', empresa_que_administro: '', es_conexion_directa: '', quedo_a_medias: '', origen_en_otra_empresa: '',
+  acceso_cortado: '', acceso_de_cliente: '', hallazgos_para_cliente: '', empresa_que_administro: '', es_conexion_directa: '', quedo_a_medias: '', vaciar_accesos: '', levantar_corte: '', motivo_sin_nombrar: '', empresa_para_manejar_gente: '', es_gente_de: '', ha_sido_administrador: '', cerrar_sesiones: '', origen_en_otra_empresa: '',
   tengo_soporte: '', tiene_administrador_activo: '', tiene_segundo_factor: '',
   armar_resumen_diario: 'v', correr_avisos_programados: 'v', cuest_enviar: 'v', quiere_aviso: 'v', cambiar_correo_de_acceso: 'v',
   cliente_mi_acceso: 's', cliente_avance: 's', cliente_hallazgos: 's', cliente_acciones: 's', cliente_vencimientos: 's', cliente_semaforo_nom: 's',
   cliente_visitas: 's', cliente_documentos: 's', cliente_informes: 's', cliente_dc3_pendientes: 's',
-  cliente_soportes: 's', cliente_responder_soporte: 's', cliente_revocar_soporte: 's', asignar_primer_administrador: 's', soporte_solicitar: 's',
+  cliente_soportes: 's', cliente_responder_soporte: 's', cliente_revocar_soporte: 's', asignar_primer_administrador: 's', soporte_solicitar: 's', empresas_para_nombrar: 's', cliente_accesos_cortados: 's', cliente_devolver_acceso: 's',
+  cliente_gente: 's', cliente_bitacora_gente: 's', cliente_dar_de_alta: 's', cliente_dar_de_baja: 's', cliente_reactivar: 's', cliente_cambiar_rol: 's', cliente_cambiar_correo: 's',
   bitacora_legible: 's', cuentas_de_plataforma: 's',
   aviso_permitido: 'sv', buscar_global: 'sv', cuest_avance: 'sv', cuest_bitacora_visible: 'sv', cuest_catalogos_validos: 'sv', cuest_hash_credencial: 'sv',
   cuest_organizaciones: 'sv', cuest_respuestas_gr3: 'sv', cuest_soy_lector_gr1: 'sv', mi_acceso_cortado: 'sv', mi_cuenta_activa: 'sv', organizaciones_de_storage: 'sv', soy_interno: 'sv',
@@ -897,11 +902,11 @@ async function funciones() {
   igual('catálogo', 'las funciones declaradas existen', Object.keys(FUNCIONES).filter((f) => !cat.some((x) => x.f === f)), [])
 
   igual('catálogo', 'ninguna función tiene dos versiones con el mismo nombre', cat.map((x) => x.f).filter((f, i, l) => l.indexOf(f) !== i), [])
-  igual('catálogo', 'las consultas del cliente no reciben parámetros', cat.filter((x) => x.f.startsWith('cliente_') && x.n && !['cliente_responder_soporte', 'cliente_revocar_soporte'].includes(x.f)).map((x) => x.f), [])
+  igual('catálogo', 'las consultas del cliente no reciben parámetros', cat.filter((x) => x.f.startsWith('cliente_') && x.n && !['cliente_responder_soporte', 'cliente_revocar_soporte', 'cliente_devolver_acceso', ...Object.keys(DE_GENTE)].includes(x.f)).map((x) => x.f), [])
 
-  const ejemplo = { acceso_cortado: { p_usuario: id('socio') }, quedo_a_medias: { p_usuario: id('socio') }, hallazgos_para_cliente: { p_org: id('A') }, tengo_soporte: { p_org: id('P') }, tiene_administrador_activo: { p_org: id('P') }, tiene_segundo_factor: { p_persona: id('socio'), p_hasta: '2099-01-01' },
+  const ejemplo = { acceso_cortado: { p_usuario: id('socio') }, vaciar_accesos: { p_cuentas: [id('nuevo')] }, levantar_corte: { p_usuario: id('nuevo'), p_org: id('P'), p_contexto: 'x' }, motivo_sin_nombrar: { p_org: id('P') }, empresa_para_manejar_gente: { p_cuenta: id('nuevo'), p_con_cuenta: true }, es_gente_de: { p_cuenta: id('nuevo'), p_org: id('P') }, ha_sido_administrador: { p_cuenta: id('nuevo'), p_org: id('P') }, cerrar_sesiones: { p_cuenta: id('nuevo') }, ...Object.fromEntries(Object.entries(DE_GENTE).map(([f, x]) => [f, x(id('nuevo'))])), empresas_para_nombrar: { p_cuenta: id('nuevo') }, cliente_devolver_acceso: { p_cuenta: id('nuevo'), p_correo: 'x' }, quedo_a_medias: { p_usuario: id('socio') }, hallazgos_para_cliente: { p_org: id('A') }, tengo_soporte: { p_org: id('P') }, tiene_administrador_activo: { p_org: id('P') }, tiene_segundo_factor: { p_persona: id('socio'), p_hasta: '2099-01-01' },
     origen_en_otra_empresa: { p_tabla: 'sitios', p_antes: {}, p_despues: {} }, quiere_aviso: { p_usuario: id('socio'), p_categoria: 'x' },
-    cambiar_correo_de_acceso: { p_socio: id('socio'), p_usuario: id('nuevo'), p_correo: 'robado@prueba.local' }, asignar_primer_administrador: { p_org: id('P'), p_cuenta: id('nuevo') }, aviso_permitido: { p_org: id('A'), p_escribir: false }, buscar_global: { p_consulta: 'x' },
+    cambiar_correo_de_acceso: { p_socio: id('socio'), p_usuario: id('nuevo'), p_correo: 'robado@prueba.local' }, asignar_primer_administrador: { p_org: id('P'), p_cuenta: id('nuevo'), p_correo: 'nuevo@prueba.local' }, aviso_permitido: { p_org: id('A'), p_escribir: false }, buscar_global: { p_consulta: 'x' },
     cliente_responder_soporte: { p_id: id('x'), p_autoriza: true }, cliente_revocar_soporte: { p_id: id('x') }, cuest_avance: { p_aplicacion: id('A:gr3') },
     cuest_bitacora_visible: { p_org: id('A'), p_registro: 'x', p_fila: {} }, cuest_catalogos_validos: { p_catalogos: {}, p_requeridos: [] }, cuest_hash_credencial: { p_credencial: 'x' },
     cuest_respuestas_gr3: { p_aplicacion: id('A:gr3') }, cuest_soy_lector_gr1: { p_org: id('A') }, soporte_solicitar: { p_org: id('P'), p_persona: id('socio'), p_motivo: 'x' },
@@ -1137,14 +1142,20 @@ async function ascenso() {
 let CORTE = 0, SELLO = ''
 const selloBitacora = () => bd.sql(`select concat(count(*), md5(string_agg(concat(x.xmin, x::text), '|' order by id))) from public.audit_logs x where id <= ${CORTE}`)
 // Quién hace el cambio también cuenta: un socio, quien no lo es y la llave de servicio.
+// Del teléfono de aviso de un cliente se anota menos que del de alguien de la firma (`prueba.anotado()`): se escoge uno de cada uno.
+const DE_QUIEN = (si) => `exists (select 1 from public.usuarios u where u.id = x.usuario_id and u.rol ${si ? '=' : '<>'} 'cliente')`
+const FILAS_DE = { push_suscripciones: [[' del personal, completa', DE_QUIEN(false)], [' de un cliente, recortada', DE_QUIEN(true)]] }
 async function dejaRastro(t, e) {
+  for (const [cuales, donde] of FILAS_DE[t] ?? [['', 'true']]) await dejaRastroDe(t, e, cuales, donde)
+}
+async function dejaRastroDe(t, e, cuales, donde) {
   for (const quien of ['socio', 'consultor', 'service_role']) {
-    const r = await bd.prueba(`begin; select prueba.rastro('public.${t}', '${id(e)}', array[${(NO_SE_BORRAN[t] ?? []).map(lit).join()}]::text[], '${quien}'); rollback`)
+    const r = await bd.prueba(`begin; select prueba.rastro('public.${t}', '${id(e)}', array[${(NO_SE_BORRAN[t] ?? []).map(lit).join()}]::text[], '${quien}', ${lit(donde)}); rollback`)
     const x = r.error ? null : JSON.parse(r.t)
-    if (!ok('siembra', `${t}: hay con qué probar el alta, el cambio y la baja`, !!x && !x.motivo, 'sí', `${r.error ?? x?.motivo} · ${quien}`)) continue
+    if (!ok('siembra', `${t}${cuales}: hay con qué probar el alta, el cambio y la baja`, !!x && !x.motivo, 'sí', `${r.error ?? x?.motivo} · ${quien}`)) continue
     for (const [op, que] of [['INSERT', 'el alta'], ['UPDATE', 'el cambio'], ['DELETE', 'la baja']]) {
       const mal = x.mal.filter((y) => y.startsWith(que))
-      ok(quien, `bitácora de ${t}: ${que}`, x.bien[op] > 0 && !mal.length, 'un renglón, con autor, empresa, antes y después', mal[0] ?? 'no se pudo probar')
+      ok(quien, `bitácora de ${t}${cuales}: ${que}`, x.bien[op] > 0 && !mal.length, 'un renglón, con autor, empresa, antes y después', mal[0] ?? 'no se pudo probar')
     }
   }
 }
@@ -1168,9 +1179,9 @@ async function bitacora() {
     for (const [que, m, u, x, h] of [['falsear un renglón', 'POST', 'audit_logs', falso, 'return=minimal'], ['reemplazar un renglón', 'POST', 'audit_logs', falso, 'resolution=merge-duplicates,return=minimal'],
       ['cambiar renglones', 'PATCH', 'audit_logs?id=gt.0', { contexto: 'x' }], ['borrar renglones', 'DELETE', 'audit_logs?id=gt.0'],
       ['cambiar el historial', 'PATCH', 'hallazgos_historial?org_id=not.is.null', { motivo: 'x' }], ['borrar el historial', 'DELETE', 'hallazgos_historial?org_id=not.is.null'], ['falsear el historial', 'POST', 'hallazgos_historial', { org_id: id('A'), hallazgo_id: id('A:h:emitido'), campo: 'tipo' }, 'return=minimal']]) {
-      if (p === 'service_role' && que === 'falsear un renglón') continue   // el servidor sí anota
       const r = await ensayo(m, u, tok, x, h)
-      ok(p, que, rechazo(r, SIN_PERMISO), '42501', visto(r))
+      // El servidor sí anota, y sólo lo suyo: la parte «gente» prueba qué [F06·B2].
+      ok(p, que, rechazo(r, p === 'service_role' && m === 'POST' && u === 'audit_logs' && !/merge/.test(h) ? /^La bitácora la escribe la base/ : SIN_PERMISO), '42501', visto(r))
     }
   }
   // Con una conexión SQL y el rol de la app, como llegaría PostgREST.
@@ -1297,7 +1308,7 @@ async function soporte() {
     const z = await bd.prueba(`begin; ${q}; select estado from public.soportes_autorizados where id = '${s1}'; rollback`)
     ok('base', `soporte cuando su administrador ${que}`, z.t === 'revocado', 'revocado', z.t)
   }
-  const otroAdmin = await bd.prueba(`begin; delete from public.usuarios_organizaciones where usuario_id = '${id('cli_p_admin')}'; select prueba.ve('socio', 'aal2', format('select asignar_primer_administrador(%L, %L)::text', '${P}', '${id('cli_p_otra')}')); rollback`)
+  const otroAdmin = await bd.prueba(`begin; delete from public.usuarios_organizaciones where usuario_id = '${id('cli_p_admin')}'; select prueba.ve('socio', 'aal2', format('select asignar_primer_administrador(%L, %L, %L)::text', '${P}', '${id('cli_p_otra')}', (select email from auth.users where id = '${id('cli_p_otra')}'))); rollback`)
   ok('socio', 'nombrar a otro administrador cuando ya no queda el primero', /ya tuvo administrador/.test(otroAdmin.t), 'rechazo', otroAdmin.t)
 
   const borra = await bd.prueba(`begin; delete from public.soportes_autorizados where id = '${s1}'; rollback`)
@@ -1340,14 +1351,16 @@ async function soporte() {
       ok('consultor_p', `soporte después de ${JSON.stringify(z)}`, r.n === 1 && !await abre(), 'no abre', visto(r))
     }
   }
-  // Sin administrador no hay soporte, ni al volver él.
+  // Sin administrador no hay soporte, ni al volver él. Es el único: su baja sólo se puede desde la consola [F06·B2].
   s = await da(); await control()
+  r = await rest('PATCH', `usuarios?id=eq.${id('cli_p_admin')}`, T.socio, { activo: false }, 'return=representation')
+  ok('socio', 'dar de baja al único administrador, con soporte vigente', rechazo(r, /^Es el único administrador activo/) && await abre(), 'rechazo, y el soporte sigue', visto(r))
   for (const activo of [false, true]) {
-    r = await rest('PATCH', `usuarios?id=eq.${id('cli_p_admin')}`, T.socio, { activo }, 'return=representation')
-    ok('consultor_p', `soporte con el administrador ${activo ? 'de vuelta' : 'de baja'}`, r.n === 1 && !await abre(), 'no abre', visto(r))
+    await bd.sql(`update public.usuarios set activo = ${activo} where id = '${id('cli_p_admin')}'`)
+    ok('consultor_p', `soporte con el administrador ${activo ? 'de vuelta' : 'de baja'}`, !await abre(), 'no abre', 'abre')
   }
   // El correo que el administrador comprueba tiene que seguir siendo el de esa persona.
-  await rest('PATCH', `usuarios?id=eq.${id('consultor_p')}`, T.socio, { correo: 'disfraz@prueba.local' }, 'return=minimal')
+  await bd.sql(`update public.usuarios set correo = 'disfraz@prueba.local' where id = '${id('consultor_p')}'`)   // por la API ya no se puede [F06·B2]
   s = debe('pedir', await pide7('socio', 'consultor_p'))
   igual('cli_p_admin', 'cliente_soportes(): el correo es el de acceso, no el que se escribe', (await rpc('cliente_soportes', T.cli_p_admin)).j.find((x) => x.id === s)?.persona_correo, 'consultor_p@prueba.local')
   await pide('AUTH', 'PUT', `/admin/users/${id('consultor_p')}`, E.SERVICIO, { email: 'otra@prueba.local', email_confirm: true })
@@ -1480,13 +1493,13 @@ async function carreras() {
   igual('socio y socio_2', 'asignar a la vez la misma persona a dos empresas: quedó en dos', dos, 0)
   igual('socio y socio_2', 'asignar a la vez la misma persona a dos empresas: quedó en una', una, VUELTAS)
 
-  // B · Convertir la empresa mientras otro socio asigna a alguien. El alta de un
-  // `administrador` en ese momento se prueba a mano en T37.
+  // B · Convertir la empresa mientras otro socio asigna a alguien, también como `administrador`. En orden
+  // forzado y con cada quien, en «recuperar».
   let tarde = 0, convertidas = 0
   for (const i of rango(VUELTAS)) {
     const o = id(`carrera:org:${i}`)
     await rest('POST', 'organizaciones', juega[0], { id: o, razon_social: `Carrera ${i}` }, 'return=minimal')
-    const x = i % 2 ? [id('sin_asignar'), { papel: 'lider' }] : [id(`carrera:${VUELTAS + i}`), { rol_cliente: 'colaborador' }]
+    const x = i % 3 === 1 ? [id('sin_asignar'), { papel: 'lider' }] : [id(`carrera:${VUELTAS + i}`), { rol_cliente: i % 3 ? 'administrador' : 'colaborador' }]
     const [c] = await Promise.all([rest('PATCH', `organizaciones?id=eq.${o}`, juega[0], { tipo_servicio: 'plataforma' }, 'return=minimal'), espera(i % 6).then(() => asigna(juega[1], x[0], o, x[1]))])
     if (c.s < 300) convertidas++
     const l = (await bd.filas(`select tabla t from public.audit_logs where org_id = '${o}' and (tabla = 'usuarios_organizaciones' or operacion = 'UPDATE') order by id`)).map((y) => y.t)
@@ -1535,8 +1548,9 @@ async function carreras() {
   await cruza('mudar un sitio mientras lo apuntan', apunta('contactos', 'sitio_id', 'cruza:sitio:2'), muda('sitios', 'cruza:sitio:2'), /no pasa a otra/)
   await cruza('apuntar a un contacto mientras se muda', muda('contactos', 'cruza:contacto:1'), apunta('procesos', 'dueno_contacto_id', 'cruza:contacto:1'), /no pertenece/)
   await cruza('mudar un contacto mientras lo apuntan', apunta('procesos', 'dueno_contacto_id', 'cruza:contacto:2'), muda('contactos', 'cruza:contacto:2'), /no pasa a otra/)
-  const nombra = (p, c) => `select prueba.ve('${p}', 'aal2', format('select asignar_primer_administrador(%L, %L)::text', '${id('W')}', '${id(c)}'))`
+  const nombra = (p, c) => `select prueba.ve('${p}', 'aal2', format('select asignar_primer_administrador(%L, %L, %L)::text', '${id('W')}', '${id(c)}', (select email from auth.users where id = '${id(c)}')))`
   await cruza('nombrar a la vez a dos primeros administradores', nombra('socio', 'cli_r_1'), nombra('socio_2', 'cli_r_2'), /ya tuvo administrador/)
+  await recupera('cli_r_1', id('cli_r_1'))   // nombrarla le borró la contraseña, y otras partes entran con ella
 
   // Los dos administradores de P se van a la vez: ninguno debe dar por vivo al otro.
   await bd.sql(`insert into public.usuarios_organizaciones (usuario_id, org_id, rol_cliente) values ('${id('cli_p_otra')}', '${id('P')}', 'administrador')`)
@@ -1627,7 +1641,7 @@ async function corte() {
   igual('base', 'contraseñas, teléfonos y códigos que quedan en sus cuentas', await dios.sql(`select count(*) from auth.users where id::text ${suyos} and concat(encrypted_password, phone, recovery_token, confirmation_token, reauthentication_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token) <> ''`), 0)
   const rastro = await bd.filas(`select operacion o, usuario_id q, org_id e, contexto c, despues d from public.audit_logs where id > ${desde} and tabla = 'accesos_cortados'`)
   igual('bitácora', 'el corte deja un renglón por cuenta', rastro.filter((x) => x.o === 'INSERT' && x.q === id('socio') && x.e === o && /^Corte de accesos/.test(x.c)).map((x) => x.d.usuario_id), Object.values(u))
-  igual('bitácora', 'el renglón del corte no lleva nada secreto', [...new Set(rastro.flatMap((x) => Object.keys(x.d)))], ['usuario_id', 'org_id', 'cortado_en', 'cortado_por'])
+  igual('bitácora', 'el renglón del corte no lleva nada secreto', [...new Set(rastro.flatMap((x) => Object.keys(x.d)))], ['usuario_id', 'org_id', 'cortado_en', 'cortado_por', 'levantado_en', 'levantado_por'])
   igual('bitácora', 'lo que sigue ya no lleva el motivo del corte', await bd.sql(`select count(*) from public.audit_logs where id > ${desde} and tabla <> 'accesos_cortados' and contexto is not null`), 0)
 
   const nadaSirve = async (n, a, c) => {
@@ -1645,7 +1659,7 @@ async function corte() {
   for (const [n, a] of Object.entries(antes)) {
     const c = `corte_uno_${n}`
     await nadaSirve(n, a, c)
-    // Mientras B2 no levante el corte, tampoco lo que se pida después.
+    // Mientras no se le devuelva el acceso, tampoco lo que se pida después.
     let x = await AUTH('PUT', `/admin/users/${u[n]}`, E.SERVICIO, { password: E.CLAVE })
     ok('service_role', 'poner contraseña a una cuenta cortada', x.s >= 400 && !conSesion(await teclea(c)), 'rechazo', `${x.s} ${x.t}`)
     const liga = (await AUTH('POST', '/admin/generate_link', E.SERVICIO, { type: 'recovery', email: `${c}@prueba.local` })).j?.hashed_token
@@ -1664,11 +1678,9 @@ async function corte() {
   const dos = await empresaCon('dos', { responsable: 'responsable' })
   r = await convierte(dos.o)
   const adm = await cuentaNueva('corte_dos_nuevo')
-  r = await rpc('asignar_primer_administrador', T.socio, { p_org: dos.o, p_cuenta: adm })
+  r = await nombraEn(T.socio, dos.o, adm)
   ok('socio', 'nombrar al primer administrador después de convertir', r.s < 300, 'entra', visto(r))
-  let ses = await entra('corte_dos_nuevo')
-  r = await AUTH('PUT', '/user', ses, { password: `${E.CLAVE}N` })
-  ok('primer administrador', 'poner su propia contraseña', r.s === 200, '200', `${r.s} ${r.t}`)
+  let ses = await recupera('corte_dos_nuevo', adm, `${E.CLAVE}N`)
   const otraVez = await teclea('corte_dos_nuevo', `${E.CLAVE}N`)
   ok('primer administrador', 'entrar con su propia contraseña', conSesion(otraVez), 'entra', `${otraVez.s} ${otraVez.t}`)
   ses = await segundoFactor(otraVez.j.access_token)
@@ -2059,7 +2071,7 @@ async function correo() {
   await dios.sql(`${flujo('flujo suyo', SUYA)}; ${permiso('permiso suyo', SUYA)}; ${flujo('flujo de nadie', 'null')}; ${permiso('permiso de nadie', 'null')}`)
   const escribe = [
     ...CODIGOS_DE_AUTH.users.split(',').map((c) => [`auth.users.${c}`, `update auth.users set ${c} = 'a medias ${c}' where id = ${SUYA}`]),
-    ['one_time_tokens', `insert into auth.one_time_tokens (id, user_id, token_type, token_hash, relates_to) values (gen_random_uuid(), ${SUYA}, 'recovery_token', 'a medias', 'x')`],
+    ['one_time_tokens', `insert into auth.one_time_tokens (id, user_id, token_type, token_hash, relates_to) values (gen_random_uuid(), ${SUYA}, 'recovery_token', 'a medias', '${correoDe('codigos_nuevo')}')`],
     ['flow_state', flujo('flujo a medias', SUYA)], ['oauth_authorizations', permiso('permiso a medias', SUYA)],
     ['flow_state, al saberse de quién es', `update auth.flow_state set user_id = ${SUYA} where id = '${id('flujo de nadie')}'`],
     ['oauth_authorizations, al saberse de quién es', `update auth.oauth_authorizations set user_id = ${SUYA} where id = '${id('permiso de nadie')}'`],
@@ -2198,12 +2210,1032 @@ async function correo() {
   igual('carrera', 'su correo después', await con(u.c), Array(3).fill(correoDe('corte_correo_c')))
 }
 
+// ═══ 15 · Recuperar el acceso y nombrar administrador ═══════════════════════════
+// Pone contraseña como la persona: pide la liga, la toma de su correo y la usa. Tarda más de un
+// segundo a propósito: justo después de devolver el acceso, Auth contesta con error.
+const ligaDe = async (u) => (await bd.filas(`select datos ->> 'token_hash' h, para from prueba.correos where usuario_id = '${u}' order by n desc limit 1`))[0] ?? {}
+const pideLiga = (correo, x = {}) => AUTH('POST', '/recover', null, { email: `${correo}@prueba.local`, ...x })
+const usaLiga = (token_hash, type = 'recovery') => AUTH('POST', '/verify', null, { type, token_hash })
+async function recupera(correo, u, clave = E.CLAVE) {
+  await espera(1100)
+  const p = await pideLiga(correo), v = await usaLiga((await ligaDe(u)).h)
+  if (!conSesion(v)) throw new Error(`no entra con su liga ${correo}: ${visto(p)} · ${visto(v)}`)
+  const c = await AUTH('PUT', '/user', v.j.access_token, { password: clave, data: { debe_cambiar_contrasena: false } })
+  if (c.s !== 200) throw new Error(`no pone su contraseña ${correo}: ${visto(c)}`)
+  return v.j.access_token
+}
+// Sin `correo`, confirma el que la cuenta tiene hoy, como quien acaba de abrir la pantalla.
+const correoReal = (u) => bd.sql(`select email from auth.users where id = '${u}'`)
+const nombraEn = async (tok, o, u, correo) => rpc('asignar_primer_administrador', tok, { p_org: o, p_cuenta: u, p_correo: correo === undefined ? await correoReal(u) : correo })
+const devuelve = (tok, u, correo) => rpc('cliente_devolver_acceso', tok, { p_cuenta: u, p_correo: correo })
+const YA_TUVO = /ya tuvo administrador/, NO_ES_ESE = /no es el que confirmaste/, NO_CORTADA = /no tiene el acceso cortado en tu empresa/
+
+async function recuperar() {
+  // Las carreras lo dejan de baja.
+  await bd.sql(`update public.usuarios set activo = true where id = '${id('cli_p_admin')}' and not activo`)
+  const correoDe = (p) => `${p}@prueba.local`
+  const lee1 = async (tok) => (await rpc('cliente_mi_acceso', tok)).n
+  const baja = (u, activo) => rest('PATCH', `usuarios?id=eq.${u}`, T.socio, { activo }, 'return=representation')
+
+  // ── Olvidé mi contraseña ──
+  // El que pide ve lo mismo exista o no la cuenta, esté de baja o cortada.
+  const { o: oR, u: uR } = await empresaCon('rec', { cliente: 'colaborador', baja: 'responsable' })
+  const { u: uK, o: oK } = await empresaCon('rec_k', { cortada: 'responsable' })
+  await convierte(oK)
+  const personal = await cuentaNueva('rec_personal')
+  await bd.sql(`update public.usuarios set rol = 'consultor' where id = '${personal}'`)
+  await baja(uR.baja, false)
+  await AUTH('PUT', `/admin/users/${uR.baja}`, E.SERVICIO, { ban_duration: '876000h' })
+  const casos = { personal: ['rec_personal', personal], cliente: ['corte_rec_cliente', uR.cliente], 'de baja': ['corte_rec_baja', uR.baja], cortada: ['corte_rec_k_cortada', uK.cortada] }
+  const nadie = await pideLiga('no_existe_nadie')
+  for (const [n, [c]] of Object.entries(casos)) { const r = await pideLiga(c); ok(n, 'pedir la liga: contesta lo mismo que con un correo inexistente', r.s === 200 && r.s === nadie.s && r.t === nadie.t, visto(nadie), visto(r)) }
+  for (const n of ['de baja', 'cortada']) { const r = await usaLiga((await ligaDe(casos[n][1])).h); ok(n, 'usar su liga', r.s >= 400 && !conSesion(r), 'rechazo', visto(r)) }
+
+  for (const n of ['personal', 'cliente']) {
+    const [c, u] = casos[n], otraSesion = (await teclea(c)).j
+    const primera = (await ligaDe(u)).h
+    await pideLiga(c)
+    const segunda = (await ligaDe(u)).h
+    let r = await usaLiga(primera)
+    ok(n, 'usar una liga reemplazada por otra', primera !== segunda && r.j?.error_code === 'otp_expired', 'otp_expired', visto(r))
+    await dios.sql(`update auth.users set recovery_sent_at = now() - interval '2 days' where id = '${u}'; update auth.one_time_tokens set created_at = now() - interval '2 days' where user_id = '${u}'`)
+    r = await usaLiga(segunda)
+    ok(n, 'usar una liga vencida', r.j?.error_code === 'otp_expired', 'otp_expired', visto(r))
+    await pideLiga(c)
+    const buena = (await ligaDe(u)).h
+    r = await usaLiga(buena)
+    if (!ok(n, 'usar la liga', conSesion(r), 'abre', visto(r))) continue
+    // De esto depende `src/proxy.ts` para no dejar usar la app: es la única señal de que entró con una liga.
+    igual(n, 'con qué dice el token que entró', JSON.parse(Buffer.from(r.j.access_token.split('.')[1], 'base64url')).amr.map((x) => x.method), ['otp'])
+    const usada = await usaLiga(buena)
+    ok(n, 'usarla otra vez', usada.j?.error_code === 'otp_expired', 'otp_expired', visto(usada))
+    const pone = await AUTH('PUT', '/user', r.j.access_token, { password: `${E.CLAVE}R` })
+    ok(n, 'poner su contraseña', pone.s === 200, '200', visto(pone))
+    ok(n, 'sus otras sesiones se cierran al ponerla', (await AUTH('GET', '/user', otraSesion.access_token)).s >= 400 && !conSesion(await AUTH('POST', '/token?grant_type=refresh_token', null, { refresh_token: otraSesion.refresh_token })), 'cerradas', 'siguen')
+    ok(n, 'entrar con la nueva y no con la anterior', conSesion(await teclea(c, `${E.CLAVE}R`)) && !conSesion(await teclea(c)), 'sólo la nueva', 'no')
+    // Con segundo factor, la liga sola no cambia la contraseña.
+    await segundoFactor((await teclea(c, `${E.CLAVE}R`)).j.access_token)
+    await pideLiga(c)
+    r = await usaLiga((await ligaDe(u)).h)
+    const sin = await AUTH('PUT', '/user', r.j.access_token, { password: `${E.CLAVE}S` })
+    ok(n, 'poner contraseña con la liga y sin su segundo factor', sin.j?.error_code === 'insufficient_aal', 'insufficient_aal', visto(sin))
+  }
+
+  // ── Quién nombra ──
+  const { o, u } = await empresaCon('nom', { adm: 'administrador', adm2: 'administrador', resp: 'responsable', baja: 'responsable' })
+  const c = (n) => `corte_nom_${n}`
+  const antes = {}
+  for (const n of ['adm', 'resp']) {
+    const s = (await teclea(c(n))).j, tok = await segundoFactor(s.access_token)
+    antes[n] = { viejo: s.access_token, tok, renueva: s.refresh_token, factor: await dios.sql(`select id from auth.mfa_factors where user_id = '${u[n]}'`) }
+    await rest('POST', 'push_suscripciones', tok, { usuario_id: u[n], endpoint: `https://push.prueba.local/${c(n)}`, p256dh: 'x', auth: 'x' }, 'return=minimal')
+    ok(n, 'control: antes de convertir lee', await lee1(tok) === 1, '1', 'no lee')
+  }
+  await convierte(o)
+  await baja(u.baja, false)
+  // Una liga pedida mientras está cortada tampoco sirve después.
+  for (const n of ['adm', 'resp']) { await pideLiga(c(n)); antes[n].liga = (await ligaDe(u[n])).h }
+  const fresco = await cuentaNueva('rec_fresco'), tercero = await cuentaNueva('rec_tercero'), fresco2 = await cuentaNueva('rec_fresco2')
+  const estado = (org) => bd.sql(`select md5(concat((select string_agg(x::text, '|' order by x::text) from public.accesos_cortados x where org_id = '${org}'), (select string_agg(x::text, '|' order by x::text) from public.usuarios_organizaciones x where org_id = '${org}')))`)
+  let foto = await estado(o)
+  for (const [p, k] of [...Object.entries(CUENTAS), ['service_role', {}]]) {
+    const tok = p === 'service_role' ? E.SERVICIO : T[p], esSocio = !!k.rol && socio(k)
+    const sale = ['anon', 'service_role'].includes(p) ? SIN_PERMISO : null
+    if (!(esSocio && !k.dev && !k.aal1)) for (const [que, x] of [['cortada', u.adm], ['nueva', fresco]]) {
+      const r = await nombraEn(tok, o, x)
+      ok(p, `nombrar administradora a una cuenta ${que}`, rechazo(r, sale ?? (!esSocio ? /^Sólo un socio nombra/ : k.aal1 ? /entra con tu segundo factor/ : /no existe o no es de plataforma/)), 'rechazo', visto(r))
+    }
+    const r = await devuelve(tok, u.resp, correoDe(c('resp')))
+    const admin = k.cliente?.[1] === 'administrador' && !k.aal1
+    ok(p, 'devolver el acceso a alguien de una empresa que no administra', rechazo(r, sale ?? (admin ? NO_CORTADA : /^Sólo el administrador de la empresa/)), 'rechazo', visto(r))
+    const x = await rpc('cliente_accesos_cortados', tok)
+    ok(p, 'cliente_accesos_cortados(): nada ajeno', sale ? rechazo(x, sale) : x.s === 200 && x.n === 0, 'nada', visto(x))
+    const y = await rpc('empresas_para_nombrar', tok, { p_cuenta: fresco })
+    const ve = esSocio && !k.dev && !k.aal1
+    ok(p, 'empresas_para_nombrar()', sale ? rechazo(y, sale) : y.s === 200 && (ve ? y.j.some((z) => z.org_id === o && z.motivo === null) && y.j.some((z) => z.org_id === id('P') && YA_TUVO.test(z.motivo)) && y.j.every((z) => z.correo === correoDe('rec_fresco')) : y.n === 0), ve ? 'las de plataforma' : 'nada', visto(y))
+    if (p === 'anon') continue
+    for (const [m, ruta, b] of [['PATCH', `accesos_cortados?usuario_id=eq.${u.adm}`, { levantado_en: '2026-01-01' }], ['DELETE', `accesos_cortados?usuario_id=eq.${u.adm}`], ['POST', 'accesos_cortados', { usuario_id: fresco, org_id: o, levantado_en: '2026-01-01' }],
+      ['DELETE', `correos_cambiados?usuario_id=eq.${u.adm}`]]) { const z = await rest(m, ruta, tok, b, 'return=representation'); ok(p, `${m} directo en ${ruta.split('?')[0]}`, denegado(z), '42501', visto(z)) }
+    const z = await rest('POST', 'usuarios_organizaciones', tok, { usuario_id: fresco, org_id: o, rol_cliente: 'administrador' }, 'return=minimal')
+    ok(p, 'asignar un administrador directo', denegado(z) || rechazo(z, PLAT), 'rechazo', visto(z))
+  }
+  igual('todas', 'los cortes y las asignaciones después de los intentos', await estado(o), foto)
+  const dev = await rpc('empresas_para_nombrar', T.socio_dev, { p_cuenta: id('cli_dev') })
+  ok('socio_dev', 'empresas_para_nombrar(): ninguna real para una cuenta de pruebas', dev.s === 200 && dev.n === 0, 'nada', visto(dev))
+  await bd.sql(`update public.usuarios set correo = 'disfraz@prueba.local' where id = '${u.adm}'`)
+  let r = await rpc('empresas_para_nombrar', T.socio, { p_cuenta: u.adm })
+  ok('socio', 'empresas_para_nombrar(): sólo su empresa, y con el correo de acceso', r.n === 1 && r.j[0].org_id === o && r.j[0].correo === correoDe(c('adm')), 'el de acceso', visto(r) + JSON.stringify(r.j))
+  // Con todos cortados no hay a quién pedirle soporte.
+  r = await rpc('soporte_solicitar', T.socio, { p_org: o, p_persona: id('socio_2'), p_motivo: 'x' })
+  ok('socio', 'pedir soporte cuando el único administrador está cortado', rechazo(r, /no tiene un administrador activo/), 'rechazo', visto(r))
+
+  // ── Devolverlo no devuelve nada de antes ──
+  const nadaSirve = async (n, cuando) => {
+    const a = antes[n]
+    for (const [que, x] of [['la contraseña de antes', await teclea(c(n))], ['renovar la sesión de antes', await AUTH('POST', '/token?grant_type=refresh_token', null, { refresh_token: a.renueva })],
+      ['el factor de antes', await AUTH('POST', `/factors/${a.factor}/challenge`, a.tok, {})], ['la sesión de antes', await AUTH('PUT', '/user', a.tok, { password: `${E.CLAVE}Z` })], ['la liga de antes', await usaLiga(a.liga)]]) ok(n, `${cuando}: usar ${que}`, x.s >= 400 && !conSesion(x), 'rechazo', visto(x))
+    for (const tok of [a.tok, a.viejo]) {
+      for (const f of ['cliente_mi_acceso', ...Object.keys(CLIENTE), 'cliente_soportes', 'cliente_accesos_cortados']) { const x = await rpc(f, tok); ok(n, `${cuando}: ${f}() con un token de antes`, x.s === 200 && x.n === 0, 'nada', visto(x)) }
+      for (const t of PROPIAS) { const x = await rest('GET', `${t}?select=*`, tok); ok(n, `${cuando}: leer ${t} con un token de antes`, x.s === 200 && x.n === 0, 'nada', visto(x)) }
+      const x = await devuelve(tok, u.adm2, correoDe(c('adm2')))
+      ok(n, `${cuando}: devolver accesos con un token de antes`, rechazo(x, /^Sólo el administrador/), 'rechazo', visto(x))
+    }
+  }
+  const quedaVacia = async (n, cta) => igual(n, 'con qué entrar que queda, y teléfonos de aviso', await dios.sql(`select concat_ws(' ', (select encrypted_password from auth.users where id = '${cta}'), (select count(*) from auth.sessions where user_id = '${cta}'), (select count(*) from auth.mfa_factors where user_id = '${cta}'), (select count(*) from auth.one_time_tokens where user_id = '${cta}'), (select count(*) from public.push_suscripciones where usuario_id = '${cta}'))`), '0 0 0 0')
+  // Algo que quedara de antes, aunque el corte ya lo hubiera borrado.
+  const planta = (cta) => dios.sql(`begin; set local session_replication_role = replica; insert into auth.sessions (id, user_id, created_at, updated_at, aal) values (gen_random_uuid(), '${cta}', now(), now(), 'aal2');
+    insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at) values (gen_random_uuid(), '${cta}', 'totp', 'verified', now(), now()); update auth.users set encrypted_password = 'plantada' where id = '${cta}'; commit`)
+  await nadaSirve('adm', 'cortada')
+  await planta(u.adm)
+  let desde = +await bd.sql('select max(id) from public.audit_logs')
+  r = await nombraEn(T.socio, o, u.adm)
+  if (!ok('socio', 'nombrar a un administrador cortado', r.s < 300, 'entra', visto(r))) return
+  await quedaVacia('adm', u.adm)
+  igual('base', 'el corte levantado: quién', await bd.sql(`select levantado_por from public.accesos_cortados where usuario_id = '${u.adm}' and levantado_en is not null`), id('socio'))
+  let rastro = await bd.filas(`select operacion o, usuario_id q, org_id e, contexto c, antes a, despues d from public.audit_logs where id > ${desde} and tabla = 'accesos_cortados'`)
+  ok('bitácora', 'devolver el acceso deja un renglón: quién, a quién y en qué empresa', rastro.length === 1 && rastro[0].o === 'UPDATE' && rastro[0].q === id('socio') && rastro[0].e === o && rastro[0].d.usuario_id === u.adm && !rastro[0].a.levantado_en && !!rastro[0].d.levantado_en && /^Acceso devuelto/.test(rastro[0].c), 'uno', JSON.stringify(rastro))
+  igual('bitácora', 'lo que sigue ya no lleva ese motivo', (await bd.prueba(`begin; ${`select prueba.ve('socio', 'aal2', format('select asignar_primer_administrador(%L, %L, %L)::text', '${oK}', '${tercero}', (select email from auth.users where id = '${tercero}')))`}; select coalesce(current_setting('app.contexto', true), ''); rollback`)).t.split('\n').at(-1)?.trim() ?? '', '')
+  await espera(1100)   // que lo frene cada candado, y no el segundo de más
+  await nadaSirve('adm', 'devuelta')
+  // Ni la llave de servicio le pone la primera contraseña: ésa sale de su liga.
+  r = await AUTH('PUT', `/admin/users/${u.adm}`, E.SERVICIO, { password: `${E.CLAVE}T` })
+  ok('service_role', 'ponerle la primera contraseña a quien se le devolvió el acceso', r.s >= 400 && !conSesion(await teclea(c('adm'), `${E.CLAVE}T`)), 'rechazo', visto(r))
+  await recupera(c('adm'), u.adm, `${E.CLAVE}1`)
+  const a1 = (await teclea(c('adm'), `${E.CLAVE}1`)).j.access_token
+  r = await rpc('cliente_mi_acceso', a1)
+  ok('adm', 'entrar con la contraseña que puso', r.n === 1 && r.j[0].falta_segundo_factor === true, 'entra, y le falta su segundo factor', visto(r))
+  let admin = await segundoFactor(a1)
+  ok('adm', 'leer su empresa con su segundo factor', (await rpc('cliente_vencimientos', admin)).s === 200 && (await rpc('cliente_mi_acceso', admin)).j[0]?.falta_segundo_factor === false, 'lee', 'no lee')
+  await nadaSirve('adm', 'ya con contraseña')
+  // Si pierde su correo: contraseña temporal, y su segundo factor de siempre.
+  r = await AUTH('PUT', `/admin/users/${u.adm}`, E.SERVICIO, { password: `${E.CLAVE}T` })
+  ok('service_role', 'la contraseña temporal del administrador que ya entró', r.s === 200 && conSesion(await teclea(c('adm'), `${E.CLAVE}T`)), 'entra', visto(r))
+  // El token de una sesión que se cierra deja de leer enseguida.
+  await AUTH('POST', '/logout?scope=global', admin)
+  ok('adm', 'leer con el token de una sesión cerrada', await lee1(admin) === 0, 'nada', 'lee')
+  await dios.sql(`delete from auth.mfa_factors where user_id = '${u.adm}'`)
+  admin = await segundoFactor((await teclea(c('adm'), `${E.CLAVE}T`)).j.access_token)
+
+  // ── A los demás, su administrador ──
+  r = await rpc('cliente_accesos_cortados', admin)
+  igual('adm', 'cliente_accesos_cortados(): los que faltan, con su correo de acceso', r.j.map((x) => `${x.correo} ${x.rol_cliente} ${x.activo}`), [`${correoDe(c('adm2'))} administrador true`, `${correoDe(c('resp'))} responsable true`, `${correoDe(c('baja'))} responsable false`])
+  igual('adm', 'cliente_accesos_cortados(): columnas', Object.keys(r.j[0]).sort().join(), 'activo,correo,cortado_en,cuenta,nombre,rol_cliente')
+  for (const [que, cta, correo, motivo] of [['con otro correo', u.resp, 'otro@prueba.local', /no es el que confirmaste/], ['sin correo', u.resp, null, /no es el que confirmaste/], ['a alguien de baja', u.baja, correoDe(c('baja')), /dada de baja/], ['a alguien de otra empresa', uK.cortada, correoDe('corte_rec_k_cortada'), NO_CORTADA],
+    ['a quien no existe', id('no hay'), 'x@prueba.local', NO_CORTADA], ['a sí mismo', u.adm, correoDe(c('adm')), NO_CORTADA]]) { foto = await estado(o); r = await devuelve(admin, cta, correo); ok('adm', `devolver el acceso ${que}`, rechazo(r, motivo) && foto === await estado(o), `rechazo: ${motivo.source}`, visto(r)) }
+  await planta(u.resp)
+  desde = +await bd.sql('select max(id) from public.audit_logs')
+  r = await devuelve(admin, u.resp, ` ${correoDe(c('resp')).toUpperCase()} `)
+  ok('adm', 'devolver el acceso a un responsable', r.s < 300, 'entra', visto(r))
+  await quedaVacia('resp', u.resp)
+  rastro = await bd.filas(`select usuario_id q, contexto c from public.audit_logs where id > ${desde} and tabla = 'accesos_cortados'`)
+  ok('bitácora', 'devolverlo dice quién fue', rastro.length === 1 && rastro[0].q === u.adm && /por el administrador/.test(rastro[0].c), 'el administrador', JSON.stringify(rastro))
+  r = await devuelve(admin, u.resp, correoDe(c('resp')))
+  ok('adm', 'devolverlo dos veces', rechazo(r, NO_CORTADA), 'rechazo', visto(r))
+  await espera(1100)
+  await nadaSirve('resp', 'devuelta')
+  await recupera(c('resp'), u.resp, `${E.CLAVE}2`)
+  const resp = (await teclea(c('resp'), `${E.CLAVE}2`)).j.access_token
+  ok('resp', 'entrar con la contraseña que puso', await lee1(resp) === 1, 'lee', 'no lee')
+  for (const [n, tok] of [['un responsable', resp], ['su administrador sin segundo factor', (await teclea(c('adm'), `${E.CLAVE}T`)).j.access_token]]) {
+    r = await devuelve(tok, u.adm2, correoDe(c('adm2')))
+    ok(n, 'devolver el acceso en su propia empresa', rechazo(r, /^Sólo el administrador de la empresa, con su segundo factor/), 'rechazo', visto(r))
+    ok(n, 'cliente_accesos_cortados()', (await rpc('cliente_accesos_cortados', tok)).n === 0, 'nada', 'lo ve')
+  }
+
+  // ── El ataque: quitar al administrador, nombrar a otro y autorizarse el soporte ──
+  const pideSoporte = async () => { const s = await rpc('soporte_solicitar', T.socio, { p_org: o, p_persona: id('consultor'), p_motivo: 'x' }); if (s.s >= 300) throw new Error(`no se pidió soporte: ${visto(s)}`); return s.j }
+  const soporte1 = await pideSoporte()
+  r = await rpc('cliente_responder_soporte', admin, { p_id: soporte1, p_autoriza: true })
+  ok('adm', 'autorizar un soporte', r.s < 300, 'entra', visto(r))
+  const nadieMas = async (cuando) => {
+    for (const [que, x] of [['a otra cuenta', tercero], ['a uno que sigue cortado', u.adm2], ['al mismo', u.adm]]) {
+      foto = await estado(o)
+      const y = await nombraEn(T.socio_2, o, x)
+      ok('socio_2', `nombrar ${que}, ${cuando}`, y.s >= 400 && rechazo(y, x === u.adm && /de baja/.test(cuando) ? /cuenta activa/ : YA_TUVO) && foto === await estado(o), 'rechazo', visto(y))
+    }
+  }
+  await nadieMas('con el administrador activo')
+  // Por la API ya no se puede, tampoco con otro administrador si sigue cortado. Lo demás se mira con la baja de la consola.
+  r = await baja(u.adm, false)
+  ok('socio', 'dar de baja al único que entra, aunque quede otro cortado', rechazo(r, /^Es el único administrador activo/), 'rechazo', visto(r))
+  await bd.sql(`update public.usuarios set activo = false where id = '${u.adm}'`)
+  igual('base', 'el soporte al dar de baja al único que entra, aunque quede otro cortado', await bd.sql(`select estado from public.soportes_autorizados where id = '${soporte1}'`), 'revocado')
+  await nadieMas('con el administrador de baja')
+  for (const [p, tok] of [['socio', T.socio], ['service_role', E.SERVICIO]]) {
+    for (const rol of ['consultor', 'socio']) { r = await rest('PATCH', `usuarios?id=eq.${u.adm}`, tok, { rol }, 'return=representation'); ok(p, 'cambiarle el rol al administrador', rechazo(r, /tiene un rol en su empresa/), 'rechazo', visto(r)) }
+    for (const x of [{ rol_cliente: 'responsable' }, { rol_cliente: null }, { usuario_id: tercero }, { org_id: id('A') }]) { r = await rest('PATCH', `usuarios_organizaciones?usuario_id=eq.${u.adm}`, tok, x, 'return=representation'); ok(p, `cambiar ${Object.keys(x)} de su asignación`, intacta(r) || rechazo(r, PLAT), 'rechazo', visto(r)) }
+    r = await rest('DELETE', `usuarios_organizaciones?usuario_id=eq.${u.adm}`, tok, undefined, 'return=representation')
+    ok(p, 'quitarle su asignación', intacta(r) || rechazo(r, PLAT), 'rechazo', visto(r))
+    await rest('PATCH', `usuarios?id=eq.${u.adm}`, tok, { es_dev: true }, 'return=minimal')
+    await nadieMas(`de baja y con la marca de pruebas, por ${p}`)
+    await rest('PATCH', `usuarios?id=eq.${u.adm}`, tok, { es_dev: false }, 'return=minimal')
+  }
+  r = await AUTH('DELETE', `/admin/users/${u.adm}`, E.SERVICIO)
+  ok('service_role', 'borrar la cuenta del administrador', r.s >= 400 && await bd.sql(`select count(*) from public.usuarios_organizaciones where usuario_id = '${u.adm}'`) === '1', 'rechazo', visto(r))
+  await baja(u.adm, true)
+  await nadieMas('con el administrador reactivado')
+  // Aunque un día se le quite la empresa (hoy, sólo desde la consola), la bitácora lo recuerda.
+  const seFue = await bd.prueba(`begin; delete from public.usuarios_organizaciones where usuario_id in ('${u.adm}'); select prueba.ve('socio', 'aal2', format('select asignar_primer_administrador(%L, %L, %L)::text', '${o}', '${tercero}', (select email from auth.users where id = '${tercero}'))); rollback`)
+  ok('socio', 'nombrar a otro cuando el administrador ya no está en la empresa', YA_TUVO.test(seFue.t), 'rechazo', seFue.t)
+  // Volver a convertirla, desde la consola, corta de nuevo, pero no reinicia la cuenta de quién la ha administrado.
+  const vaYViene = (org) => `update public.organizaciones set tipo_servicio = 'consultoria' where id = '${org}'; update public.organizaciones set tipo_servicio = 'plataforma' where id = '${org}'`
+  const nombraSql = (org, x) => `select prueba.ve('socio', 'aal2', format('select ''nombrada'' || asignar_primer_administrador(%L, %L, %L)::text', '${org}', '${x}', (select email from auth.users where id = '${x}')))`
+  const otraVuelta = await bd.prueba(`begin; ${vaYViene(o)}; select count(*) from public.accesos_cortados where org_id = '${o}' and levantado_en is null and levantado_por is null; rollback`)
+  igual('postgres', 'convertirla otra vez corta también a quienes se les había devuelto', otraVuelta.t, 4)
+
+  for (const [que, x] of [['a otra cuenta', tercero], ['al mismo, otra vez cortado', u.adm]]) {
+    const z = await bd.prueba(`begin; ${vaYViene(o)}; ${nombraSql(o, x)}; rollback`)
+    ok('socio', `nombrar ${que} después de regresarla y volver a convertirla`, YA_TUVO.test(z.t), 'rechazo', z.t)
+  }
+  // Lo mismo donde sólo se le ha devuelto a él: arriba, su gente ya devuelta también contaría.
+  const { o: oS, u: uS } = await empresaCon('solo', { adm: 'administrador' })
+  await convierte(oS)
+  r = await nombraEn(T.socio, oS, uS.adm)
+  if (r.s >= 300) throw new Error(`no se nombró al único administrador: ${visto(r)}`)
+  for (const [que, q] of [['de baja', `update public.usuarios set activo = false where id = '${uS.adm}'`], ['fuera de la empresa', `delete from public.usuarios_organizaciones where usuario_id = '${uS.adm}'`], ['otra vez cortado', vaYViene(oS)]]) {
+    const z = await bd.prueba(`begin; ${q}; ${nombraSql(oS, tercero)}; rollback`)
+    ok('socio', `nombrar a otro con el único administrador ${que}`, YA_TUVO.test(z.t), 'rechazo', z.t)
+  }
+
+  // ── Una cuenta nueva: lo que Summit le puso no sirve al nombrarla ──
+  const { o: oN } = await empresaCon('nueva', { adm: 'administrador' })
+  await convierte(oN)
+  const deSummit = await segundoFactor((await teclea('rec_fresco')).j.access_token)
+  r = await nombraEn(T.socio, oN, fresco)
+  ok('socio', 'nombrar a una cuenta nueva si los que hubo están cortados', r.s < 300, 'entra', visto(r))
+  await quedaVacia('rec_fresco', fresco)
+  await espera(1100)
+  ok('rec_fresco', 'entrar con la contraseña temporal que dio Summit', !conSesion(await teclea('rec_fresco')), 'no entra', 'entra')
+  ok('rec_fresco', 'leer con la sesión que Summit había abierto en ella', await lee1(deSummit) === 0 && (await rpc('cliente_soportes', deSummit)).n === 0, 'nada', 'lee')
+  r = await rpc('cliente_responder_soporte', deSummit, { p_id: id('x'), p_autoriza: true })
+  ok('rec_fresco', 'responder soporte con esa sesión', rechazo(r, /^Sólo el administrador/), 'rechazo', visto(r))
+  await recupera('rec_fresco', fresco)
+  ok('rec_fresco', 'entrar con la contraseña que puso', await lee1((await teclea('rec_fresco')).j.access_token) === 1, 'lee', 'no lee')
+  // El otro, que sigue cortado, no entra: sólo si éste se lo devuelve.
+  ok('socio', 'nombrar de nuevo al que sigue cortado', rechazo(await nombraEn(T.socio, oN, await bd.sql(`select id from public.usuarios where correo = 'corte_nueva_adm@prueba.local'`)), YA_TUVO), 'rechazo', 'entró')
+
+  // Quien la administraba y se fue ANTES de convertirla no cuenta; quien la administró después, sí, aunque lo
+  // pusiera la consola, ya no esté o la empresa se vuelva a convertir.
+  const { o: oV, u: uV } = await empresaCon('viejo', { ido: 'administrador' })
+  await rest('DELETE', `usuarios_organizaciones?usuario_id=eq.${uV.ido}`, T.socio)
+  await convierte(oV)
+  const pasa = `insert into public.usuarios_organizaciones (usuario_id, org_id, rol_cliente) values ('${fresco2}', '${oV}', 'administrador'); delete from public.usuarios_organizaciones where usuario_id = '${fresco2}'`
+  for (const [que, antesDe] of [['alguien la administró después de convertirla', pasa], ['alguien la administró, y se volvió a convertir', `${pasa}; ${vaYViene(oV)}`]]) {
+    const z = await bd.prueba(`begin; ${antesDe}; ${nombraSql(oV, tercero)}; rollback`)
+    ok('socio', `nombrar cuando ${que}`, YA_TUVO.test(z.t), 'rechazo', z.t)
+  }
+  r = await rpc('empresas_para_nombrar', T.socio, { p_cuenta: tercero })
+  ok('socio', 'empresas_para_nombrar(): sale libre la que perdió a su administrador antes de convertirse', r.j.some((x) => x.org_id === oV && x.motivo === null), 'libre', visto(r))
+  // El correo que el socio vio y confirmó tiene que ser el de hoy.
+  const estadoV = await estado(oV)
+  for (const [que, correo] of [['otro correo', 'otro@prueba.local'], ['sin correo', null], ['el correo vacío', '']]) { r = await nombraEn(T.socio, oV, tercero, correo); ok('socio', `nombrar confirmando ${que}`, rechazo(r, NO_ES_ESE) && estadoV === await estado(oV), 'rechazo', visto(r)) }
+  // Otro socio se lo cambia entre las dos pantallas: ya confirmado, y a medio cambiar.
+  await bd.sql(`begin; select public.cambiar_correo_de_acceso('${id('socio_2')}', '${tercero}', 'rec_tercero_b@prueba.local')`)
+  let acabo = false
+  const tarda = nombraEn(T.socio, oV, tercero, correoDe('rec_tercero')).then((x) => { acabo = true; return x })
+  await espera(600)
+  const aguanto = !acabo
+  await bd.sql('commit')
+  r = await tarda
+  ok('socio', 'nombrar mientras otro socio le cambia el correo', aguanto && rechazo(r, NO_ES_ESE) && estadoV === await estado(oV), 'espera y se rechaza', visto(r))
+  r = await nombraEn(T.socio, oV, tercero, correoDe('rec_tercero'))
+  ok('socio', 'nombrar con el correo que tenía antes', rechazo(r, NO_ES_ESE) && estadoV === await estado(oV), 'rechazo', visto(r))
+  r = await nombraEn(T.socio, oV, tercero, ' REC_tercero_b@prueba.local ')
+  ok('socio', 'nombrar cuando quien administraba se fue antes de convertirla', r.s < 300, 'entra', visto(r))
+  ok('socio_2', 'y después, a nadie más', rechazo(await nombraEn(T.socio_2, oV, fresco2), YA_TUVO), 'rechazo', 'entró')
+
+  // Gente cortada ANTES de la migración: se le devuelve igual.
+  r = await nombraEn(T.socio, id('Antes'), id('rec_antes_admin'))
+  ok('socio', 'nombrar a quien se cortó antes de la migración', r.s < 300, 'entra', visto(r))
+  await quedaVacia('rec_antes_admin', id('rec_antes_admin'))
+  await recupera('rec_antes_admin', id('rec_antes_admin'))
+  const suyo = await segundoFactor((await teclea('rec_antes_admin')).j.access_token)
+  r = await devuelve(suyo, id('rec_antes_resp'), correoDe('rec_antes_resp'))
+  ok('rec_antes_admin', 'devolverle el acceso a su gente', r.s < 300, 'entra', visto(r))
+
+  // ── A la vez ──
+  const vuelta = async (i) => {
+    const x = await empresaCon(`vez${i}`, { a: 'administrador', b: 'administrador' })
+    await convierte(x.o)
+    return { ...x, n: await cuentaNueva(`rec_vez${i}`) }
+  }
+  const conAcceso = (org) => bd.sql(`select count(*) from public.usuarios_organizaciones uo where uo.org_id = '${org}' and uo.rol_cliente = 'administrador' and not public.acceso_cortado(uo.usuario_id)`)
+  for (const [k, uno, dosD] of [[1, 'a', 'b'], [2, 'a', 'n'], [3, 'n', 'a'], [4, 'a', 'a']]) {
+    const x = await vuelta(k), quien = { ...x.u, n: x.n }
+    const nom = (p, y) => `select prueba.ve('${p}', 'aal2', format('select asignar_primer_administrador(%L, %L, %L)::text', '${x.o}', '${quien[y]}', (select email from auth.users where id = '${quien[y]}')))`
+    await bd.sql(`begin; ${nom('socio', uno)}`)
+    const segunda = otra.prueba(nom('socio_2', dosD))
+    await espera(500)
+    await bd.sql('commit')
+    const { t } = await segunda
+    ok('dos socios', 'nombrar a la vez: el segundo espera y se rechaza', YA_TUVO.test(t) && await conAcceso(x.o) === '1', 'uno solo', `${t} · ${await conAcceso(x.o)}`)
+  }
+  let deMas = 0
+  for (const i of rango(10)) {
+    const x = await vuelta(`s${i}`)
+    await Promise.all([nombraEn(T.socio, x.o, x.u.a), nombraEn(T.socio_2, x.o, i % 2 ? x.n : x.u.b)])
+    if (await conAcceso(x.o) !== '1') deMas++
+  }
+  igual('dos socios', 'nombrar a la vez, sin forzar: empresas que no quedaron con uno', deMas, 0)
+
+  // ── Escribir directo en las asignaciones a media conversión ──
+  // La política mira la foto de cuando empezó la petición, y ahí la empresa todavía era de consultoría: lo que
+  // frena es sólo el trigger. La conversión se queda dentro de su transacción mientras entran todas.
+  const sin1 = Object.keys(CUENTAS).find((p) => CUENTAS[p].aal1 && socio(CUENTAS[p]) && !CUENTAS[p].dev)
+  const quedo = (org) => bd.sql(`select string_agg(concat_ws(' ', usuario_id, papel, rol_cliente, contacto_id), '|' order by usuario_id) from public.usuarios_organizaciones where org_id = '${org}'`)
+  const sinCorte = (org) => bd.sql(`select count(*) from public.usuarios_organizaciones uo where uo.org_id = '${org}' and uo.rol_cliente is not null and not public.acceso_cortado(uo.usuario_id)`)
+  let k2 = 0
+  for (const hubo of [false, true]) for (const [p, tok] of [['socio', T.socio], [sin1, T[sin1]], ['service_role', E.SERVICIO]]) {
+    const n = `dir${++k2}`, cuando = `a media conversión, en una empresa que ${hubo ? 'ya tuvo' : 'nunca tuvo'} administrador`
+    const x = await empresaCon(n, { resp: 'responsable', otro: 'responsable', quita: 'colaborador', nada: null, ...(hubo ? { adm: 'administrador' } : {}) })
+    const de = await empresaCon(`${n}_de`, { adm: 'administrador' }), con = `${n}_contacto`
+    await bd.sql(`insert into public.contactos (id, org_id, nombre) values ('${id(con)}', '${x.o}', 'x')`)
+    const nueva = {}
+    for (const q of ['a', 'b', 'c', 'd', 'e']) nueva[q] = await cuentaNueva(`rec_${n}_${q}`)
+    const alta = (u2, y, prefer = 'return=minimal') => () => rest('POST', 'usuarios_organizaciones', tok, { usuario_id: u2, org_id: x.o, ...y }, prefer)
+    const cambio = (u2, y) => () => rest('PATCH', `usuarios_organizaciones?usuario_id=eq.${u2}`, tok, y, 'return=representation')
+    const intentos = [
+      ['dar de alta a un administrador', alta(nueva.a, { rol_cliente: 'administrador' })], ['dar de alta a un responsable', alta(nueva.b, { rol_cliente: 'responsable' })], ['dar de alta sin rol', alta(nueva.c, {})],
+      ['asignar a alguien de Summit', alta(id('sin_asignar'), { papel: 'lider' })], ['dar de alta a un administrador con upsert', alta(nueva.d, { rol_cliente: 'administrador' }, 'resolution=merge-duplicates,return=minimal')],
+      ['hacer administrador a un responsable', cambio(x.u.resp, { rol_cliente: 'administrador' })], ['darle rol a quien no tenía', cambio(x.u.nada, { rol_cliente: 'colaborador' })], ['ligar a un responsable con un contacto', cambio(x.u.otro, { contacto_id: id(con) })],
+      ['traer al administrador de otra empresa', cambio(de.u.adm, { org_id: x.o })], ['quitar a un colaborador', () => rest('DELETE', `usuarios_organizaciones?usuario_id=eq.${x.u.quita}`, tok, undefined, 'return=representation')],
+      ...(hubo ? [['ligar al administrador con un contacto', cambio(x.u.adm, { contacto_id: id(con) })], ['poner a otra persona en el renglón del administrador', cambio(x.u.adm, { usuario_id: nueva.e })]] : []),
+    ]
+    const antesDe = await quedo(x.o)
+    await bd.sql(`begin; ${`update public.organizaciones set tipo_servicio = 'plataforma' where id = '${x.o}'`}`)
+    const listas = new Set(), van = intentos.map(([q, va]) => va().then((y) => { listas.add(q); return y }))
+    await espera(900)
+    const adelantadas = [...listas]
+    await bd.sql('commit')
+    const salen = await Promise.all(van)
+    igual(p, `${cuando}: las que no esperaron`, adelantadas, [])
+    intentos.forEach(([q], i) => ok(p, `${q} ${cuando}`, rechazo(salen[i], PLAT), 'rechazo', visto(salen[i])))
+    igual(p, `${cuando}: las asignaciones quedan como estaban`, await quedo(x.o), antesDe)
+    igual(p, `${cuando}: gente con rol y sin corte`, await sinCorte(x.o), '0')
+    // Y ya convertida, sigue habiendo una sola entrada.
+    const y = await alta(nueva.a, { rol_cliente: 'administrador' })()
+    ok(p, `dar de alta a un administrador ya convertida, en una que ${hubo ? 'ya tuvo' : 'nunca tuvo'}`, y.s >= 400 && (denegado(y) || rechazo(y, PLAT)), 'rechazo', visto(y))
+    const z = await nombraEn(T.socio, x.o, nueva.a)
+    ok('socio', `control: nombrarlo después por la función, en una que ${hubo ? 'ya tuvo' : 'nunca tuvo'}`, z.s < 300, 'entra', visto(z))
+  }
+  // Sin forzar, sólo por la API y con dos socios, como lo hizo el auditor.
+  let colados = 0
+  for (const i of rango(40)) {
+    const x = await empresaCon(`dirs${i}`, i % 2 ? { a: 'administrador', r: 'responsable' } : { r: 'responsable' }), n = await cuentaNueva(`rec_dirs${i}`)
+    const va = i % 4 < 2 ? () => rest('POST', 'usuarios_organizaciones', T.socio_2, { usuario_id: n, org_id: x.o, rol_cliente: 'administrador' }, 'return=minimal') : () => rest('PATCH', `usuarios_organizaciones?usuario_id=eq.${x.u.r}`, T.socio_2, { rol_cliente: 'administrador' }, 'return=minimal')
+    await Promise.all([convierte(x.o), espera(i % 10).then(va)])
+    if (await sinCorte(x.o) !== '0') colados++
+  }
+  igual('socio_2', 'poner un administrador mientras se convierte, sin forzar: empresas con uno sin corte', colados, 0)
+  // Sólo estas funciones escriben asignaciones. Una nueva se revisa: el candado del alta directa la deja pasar.
+  igual('catálogo', 'las funciones que escriben asignaciones', await bd.filas(`select proname from pg_proc where pronamespace = 'public'::regnamespace and prosrc ~* '(insert\\s+into|update|delete\\s+from)\\s+(public\\.)?usuarios_organizaciones' order by 1`).then((l) => l.map((y) => y.proname)), ['asignar_primer_administrador', 'cliente_cambiar_rol', 'cliente_dar_de_alta', 'sellar_papel_de_cliente'])
+
+  // ── Lo que Auth tenía a medias, sin mirar la hora ──
+  // Auth lee la cuenta y después abre su transacción. Entre las dos cosas lee `mfa_factors` e
+  // `identities`: bloqueándolas se queda detenido ahí, como con las conexiones ocupadas.
+  const detenida = async (va, cambia) => {
+    await dios.sql('begin; lock table auth.mfa_factors in access exclusive mode')
+    let lista = false
+    const p = va().then((x) => { lista = true; return x })
+    await espera(500)
+    const paro = !lista
+    await cambia()
+    await espera(1300)   // más que el segundo de más
+    await dios.sql('commit')
+    return { x: await p, paro }
+  }
+  const aOtroCorreo = (cta, nuevo) => async () => { await bd.sql(`select public.cambiar_correo_de_acceso('${id('socio')}', '${cta}', '${correoDe(nuevo)}')`) }
+  const verificador = 'v'.repeat(50), pkce = { code_challenge: createHash('sha256').update(verificador).digest('base64url'), code_challenge_method: 's256' }
+  for (const rol of ['cliente', 'consultor']) for (const [k, que, pedir, type] of [
+    ['r', '/recover', (n) => pideLiga(n), 'recovery'], ['p', '/recover con PKCE', (n) => pideLiga(n, pkce), 'recovery'], ['m', '/magiclink', (n) => AUTH('POST', '/magiclink', null, { email: correoDe(n) }), 'magiclink'],
+    ['g', 'generate_link', (n) => AUTH('POST', '/admin/generate_link', E.SERVICIO, { type: 'recovery', email: correoDe(n) }), 'recovery']]) {
+    const n = `rec_sat_${rol}_${k}`, cta = await cuentaNueva(n)
+    if (rol !== 'cliente') await bd.sql(`update public.usuarios set rol = '${rol}' where id = '${cta}'`)
+    const { x, paro } = await detenida(() => pedir(n), aOtroCorreo(cta, `${n}_nuevo`))
+    const h = x.j?.hashed_token ?? (await ligaDe(cta)).h
+    ok(rol, `${que} detenido más de un segundo mientras le cambian el correo`, paro && x.s >= 400 && !(h && conSesion(await usaLiga(h, type))) && await dios.sql(`select count(*) from auth.one_time_tokens where user_id = '${cta}'`) === '0', 'se detuvo, y la liga no sirve', `${paro ? '' : 'no se detuvo · '}${visto(x)}`)
+    const y = await pedir(`${n}_nuevo`), h2 = y.j?.hashed_token ?? (await ligaDe(cta)).h
+    ok(rol, `control: ${que} después, con el correo nuevo`, y.s === 200 && conSesion(await usaLiga(h2, type)), 'abre', visto(y))
+  }
+  // El código de una liga ya abierta (PKCE), a medio canjear.
+  const cod = await cuentaNueva('rec_canje')
+  const codigo = async (n) => { await pideLiga(n, pkce); return ((await AUTH('GET', `/verify?type=recovery&token=${(await ligaDe(cod)).h}`)).h.get('location') ?? '').match(/[?&]code=([^&#]+)/)?.[1] }
+  const canjea = (auth_code) => AUTH('POST', '/token?grant_type=pkce', null, { auth_code, code_verifier: verificador })
+  let auth_code = await codigo('rec_canje')
+  let d = await detenida(() => canjea(auth_code), aOtroCorreo(cod, 'rec_canje_nuevo'))
+  ok('cliente', 'canjear un código detenido más de un segundo mientras le cambian el correo', !!auth_code && d.paro && !conSesion(d.x) && await dios.sql(`select count(*) from auth.sessions where user_id = '${cod}'`) === '0', 'no abre', visto(d.x))
+  auth_code = await codigo('rec_canje_nuevo')
+  ok('cliente', 'control: canjear uno nuevo, enseguida', conSesion(await canjea(auth_code)), 'abre', 'no abre')
+
+  // Nombrar borra también esas dos tablas: van en fila, para que Auth siga detenido después.
+  const alNombrar = async (k, prepara) => {
+    const x = await empresaCon(`sat${k}`, { adm: 'administrador' })
+    await convierte(x.o)
+    const n = `rec_satn_${k}`, cta = await cuentaNueva(n), va = await prepara(n, cta)
+    await dios.sql('begin; lock table auth.mfa_factors in access exclusive mode; set local role postgres')
+    let lista = false
+    const p = va().then((y) => { lista = true; return y })
+    await espera(400)
+    const paro = !lista
+    await dios.sql(`select prueba.ve('socio', 'aal2', format('select asignar_primer_administrador(%L, %L, %L)::text', '${x.o}', '${cta}', (select email from auth.users where id = '${cta}')))`)
+    const cola = new Base('supabase_admin')
+    const fila = cola.sql('begin; lock table auth.identities in access exclusive mode')
+    await espera(300)
+    await dios.sql('commit')
+    await fila
+    await espera(1300)
+    const siguio = lista
+    await cola.sql('commit')
+    cola.cierra()
+    return { x: await p, n, cta, paro: paro && !siguio }
+  }
+  let y = await alNombrar('login', async (n) => () => teclea(n))
+  ok('Summit', 'entrar con la contraseña temporal, detenido mientras nombran a esa cuenta', y.paro && !conSesion(y.x) && await dios.sql(`select count(*) from auth.sessions where user_id = '${y.cta}'`) === '0', 'se detuvo, y no abre', `${y.paro} ${visto(y.x)}`)
+  y = await alNombrar('clave', async (n) => { const tok = (await teclea(n)).j.access_token; return () => AUTH('PUT', '/user', tok, { password: `${E.CLAVE}V` }) })
+  ok('Summit', 'cambiar su contraseña, detenido mientras nombran a esa cuenta', y.paro && !conSesion(await teclea(y.n, `${E.CLAVE}V`)) && await dios.sql(`select encrypted_password from auth.users where id = '${y.cta}'`) === '', 'se detuvo, y no queda', `${y.paro} ${visto(y.x)}`)
+  // En orden normal: llega a medio nombramiento, espera y no abre.
+  const vivo = await vuelta('vivo')
+  await dios.sql(`begin; set local role postgres; select prueba.ve('socio', 'aal2', format('select asignar_primer_administrador(%L, %L, %L)::text', '${vivo.o}', '${vivo.n}', (select email from auth.users where id = '${vivo.n}')))`)
+  let llego = false
+  const entrando = teclea('rec_vezvivo').then((z) => { llego = true; return z })
+  await espera(600)
+  const espero = !llego
+  await dios.sql('commit')
+  ok('Summit', 'entrar a medio nombramiento', espero && !conSesion(await entrando), 'espera y no abre', 'abrió')
+  // Y una liga pedida cuando estaba cortada, usada a medio devolver.
+  const tarde = await vuelta('tarde')
+  await pideLiga('corte_veztarde_a')
+  const suya = (await ligaDe(tarde.u.a)).h
+  await dios.sql(`begin; set local role postgres; select prueba.ve('socio', 'aal2', format('select asignar_primer_administrador(%L, %L, %L)::text', '${tarde.o}', '${tarde.u.a}', (select email from auth.users where id = '${tarde.u.a}')))`)
+  const usando = usaLiga(suya)
+  await espera(600)
+  await dios.sql('commit')
+  ok('Summit', 'usar una liga de antes a medio devolver el acceso', !conSesion(await usando), 'no abre', 'abrió')
+
+  // ── Convertir, hacerla personal y cambiarle el correo, a la vez ──
+  const { o: oT, u: uT } = await empresaCon('traba', { x: null })
+  await bd.sql(`begin; select 1 from public.organizaciones where id = '${oT}' for update`)
+  const sube = rest('PATCH', `usuarios?id=eq.${uT.x}`, T.socio, { rol: 'consultor' }, 'return=representation')
+  await espera(400)
+  const mueve = rpc('cambiar_correo_de_acceso', E.SERVICIO, { p_socio: id('socio'), p_usuario: uT.x, p_correo: correoDe('trabada') })
+  await espera(400)
+  const conv = await bd.prueba(`update public.organizaciones set tipo_servicio = 'plataforma' where id = '${oT}'`)
+  await bd.sql(conv.error ? 'rollback' : 'commit')
+  const [subio, movio] = await Promise.all([sube, mueve])
+  ok('carrera', 'convertir, hacer personal y cambiar el correo no se traban', !conv.error && ![subio, movio].some((z) => /deadlock/.test(z.t)), 'ninguna se cancela', `${conv.error ?? ''} · ${visto(subio)} · ${visto(movio)}`)
+  ok('carrera', 'y las dos que esperaron se rechazan', rechazo(subio, /no puede hacerla personal/) && rechazo(movio, /empresa de plataforma/), 'rechazo', `${visto(subio)} · ${visto(movio)}`)
+  ok('siembra', 'la empresa de control sigue en consultoría', await bd.sql(`select tipo_servicio from public.organizaciones where id = '${oR}'`) === 'consultoria', 'sí', 'no')
+}
+
+// ═══ 16 · El administrador da de alta y de baja a su gente ══════════════════════
+// [F06·B2 · T41]. Todo con Auth real. Los nombres `corte_g…` y `gen_…` son sólo de esta parte.
+const DE_GENTE = {
+  cliente_dar_de_alta: (u) => ({ p_nombre: 'X', p_correo: `gen_no_${u}@prueba.local`, p_rol: 'colaborador' }), cliente_dar_de_baja: (u) => ({ p_cuenta: u }), cliente_reactivar: (u) => ({ p_cuenta: u }),
+  cliente_cambiar_rol: (u) => ({ p_cuenta: u, p_rol: 'administrador' }), cliente_cambiar_correo: (u) => ({ p_cuenta: u, p_correo: 'gen_robado@prueba.local' }),
+}
+const NO_ADMIN = /^Sólo el administrador de la empresa, con su segundo factor, maneja/, NO_ESTA = /^Esa persona no está en tu empresa$/, NO_SIRVE = /^No se puede dar de alta con ese correo/, CORREO_NO = /^No se puede usar ese correo/
+async function gente() {
+  await bd.sql(`update public.usuarios set activo = true where id = '${id('cli_p_admin')}' and not activo`)
+  const correoDe = (n) => `${n}@prueba.local`
+  const alta = (tok, n, rol = 'colaborador', nombre = n) => rpc('cliente_dar_de_alta', tok, { p_nombre: nombre, p_correo: correoDe(n), p_rol: rol })
+  const haz = (f, tok, u, x) => rpc(`cliente_${f}`, tok, { p_cuenta: u, ...x })
+  const lee1 = async (tok) => (await rpc('cliente_mi_acceso', tok)).n
+  const suGente = async (tok) => (await rpc('cliente_gente', tok)).j ?? []
+  const admins = (o) => bd.sql(`select count(*) from public.usuarios_organizaciones uo join public.usuarios u on u.id = uo.usuario_id where uo.org_id = '${o}' and uo.rol_cliente = 'administrador' and u.activo and not public.acceso_cortado(u.id)`)
+  // De una empresa y de todas las cuentas: fichas, asignaciones, y lo que Auth guarda de cada quien.
+  const estado = () => dios.sql(`select md5(concat((select string_agg(x::text, '|' order by x::text) from public.usuarios x), (select string_agg(x::text, '|' order by x::text) from public.usuarios_organizaciones x), (select string_agg(concat(id, email, encrypted_password, banned_until), '|' order by id) from auth.users), (select count(*) from auth.sessions)))`)
+  const intacto = async (p, que, fn, motivo) => { const a = await estado(), r = await fn(); ok(p, que, rechazo(r, motivo) && a === await estado(), `rechazo: ${motivo.source}, y nada cambia`, visto(r)); return r }
+  // Una empresa convertida, con su administrador nombrado y adentro.
+  const enPlataforma = async (clave, gente) => {
+    const x = await empresaCon(clave, { adm: 'administrador', ...gente })
+    await convierte(x.o)
+    const r = await nombraEn(T.socio, x.o, x.u.adm)
+    if (r.s >= 300) throw new Error(`no se nombró al de ${clave}: ${visto(r)}`)
+    await recupera(`corte_${clave}_adm`, x.u.adm)
+    return { ...x, aal1: (await teclea(`corte_${clave}_adm`)).j.access_token, tok: await segundoFactor((await teclea(`corte_${clave}_adm`)).j.access_token) }
+  }
+  // Un segundo administrador de verdad: alta, liga, contraseña y factor.
+  const conAdmin = async (tok, n) => { const r = await alta(tok, n, 'administrador'); if (r.s !== 200) throw new Error(`no se dio de alta ${n}: ${visto(r)}`); await recupera(n, r.j); return { u: r.j, tok: await segundoFactor((await teclea(n)).j.access_token) } }
+
+  const P1 = await enPlataforma('gp', { resp: 'responsable', colab: 'colaborador', baja: 'colaborador' })
+  const P2 = await enPlataforma('gq', { resp: 'responsable' })
+  const C1 = await empresaCon('gc', { adm: 'administrador', resp: 'responsable' })
+  const cTok = await segundoFactor((await teclea('corte_gc_adm')).j.access_token)
+  const inicio = +await bd.sql('select max(id) from public.audit_logs')
+
+  // ── La lista ──
+  let r = await rpc('cliente_gente', P1.tok)
+  igual('administrador', 'cliente_gente(): columnas', Object.keys(r.j?.[0] ?? {}).sort().join(), 'activo,correo,cortada,cuenta,nombre,puede_correo,rol_cliente,sin_contrasena,soy_yo')
+  igual('administrador', 'cliente_gente(): los suyos y nadie más', r.j.map((x) => `${x.correo} ${x.rol_cliente} ${x.cortada} ${x.soy_yo} ${x.puede_correo}`), [`${correoDe('corte_gp_adm')} administrador false true false`, `${correoDe('corte_gp_resp')} responsable true false true`, `${correoDe('corte_gp_colab')} colaborador true false true`, `${correoDe('corte_gp_baja')} colaborador true false true`])
+  igual('administrador', 'cliente_gente(): en consultoría no se puede cambiar el correo', (await suGente(cTok)).map((x) => x.puede_correo), [false, false])
+
+  // ── Alta, liga, contraseña y entrada ──
+  r = await alta(P1.tok, 'gen_uno', 'responsable', '  Ana   Uno ')
+  if (!ok('administrador', 'dar de alta a alguien', r.s === 200 && typeof r.j === 'string', 'entra', visto(r))) return
+  const uno = r.j
+  igual('base', 'la cuenta nueva', await dios.sql(`select concat_ws('|', u.nombre, u.correo, u.rol, u.activo, u.es_dev, uo.rol_cliente, uo.papel, uo.org_id = '${P1.o}', uo.creado_por = '${P1.u.adm}', a.encrypted_password = '', a.email, (select identity_data ->> 'email' from auth.identities where user_id = a.id)) from public.usuarios u join auth.users a using (id) join public.usuarios_organizaciones uo on uo.usuario_id = u.id where u.id = '${uno}'`), `Ana Uno|${correoDe('gen_uno')}|cliente|t|f|responsable|lectura|t|t|t|${correoDe('gen_uno')}|${correoDe('gen_uno')}`)
+  for (const clave of ['', ' ', E.CLAVE]) ok('sin contraseña', 'entrar antes de poner la suya', !conSesion(await teclea('gen_uno', clave)), 'no entra', 'entra')
+  await espera(1100)
+  r = await AUTH('PUT', `/admin/users/${uno}`, E.SERVICIO, { password: E.CLAVE })
+  ok('service_role', 'ponerle la primera contraseña a quien dio de alta su empresa', r.s >= 400 && !conSesion(await teclea('gen_uno')), 'rechazo', visto(r))
+  await recupera('gen_uno', uno)
+  const s1 = (await teclea('gen_uno')).j
+  r = await rpc('cliente_mi_acceso', s1.access_token)
+  ok('gente', 'entrar con la contraseña que puso, a su empresa y con su rol', r.n === 1 && r.j[0].empresa === 'Corte gp' && r.j[0].rol_cliente === 'responsable' && !r.j[0].falta_segundo_factor, 'entra', visto(r) + r.t)
+  ok('gente', 'leer lo de su empresa', (await rpc('cliente_vencimientos', s1.access_token)).s === 200, 'lee', 'no lee')
+
+  // Un correo que ya existe, esté donde esté, y uno mal escrito: exactamente el mismo rechazo.
+  const dichos = new Set()
+  for (const [que, correo] of [['de otra empresa', correoDe('corte_gq_resp')], ['de una de consultoría', correoDe('corte_gc_resp')], ['de Summit', correoDe('socio')], ['de Summit, en mayúsculas', ' SOCIO@prueba.local '], ['de una cuenta sin empresa', correoDe('nuevo')], ['de una cuenta de pruebas', correoDe('cli_dev')], ['mal escrito', 'sin-arroba'], ['vacío', ''], ['larguísimo', `${'x'.repeat(250)}@prueba.local`]]) {
+    const y = await intacto('administrador', `dar de alta con un correo ${que}`, () => rpc('cliente_dar_de_alta', P1.tok, { p_nombre: 'X', p_correo: correo, p_rol: 'colaborador' }), NO_SIRVE)
+    dichos.add(`${y.s} ${y.t}`)
+  }
+  igual('administrador', 'los rechazos por correo no se distinguen', dichos.size, 1)
+  await intacto('administrador', 'dar de alta a quien ya está en su lista', () => alta(P1.tok, 'gen_uno'), /ya está en tu lista/)
+  for (const [que, x, m] of [['sin nombre', { p_nombre: '  ' }, /^Escribe el nombre/], ['con un nombre larguísimo', { p_nombre: 'x'.repeat(121) }, /^Escribe el nombre/], ['sin rol', { p_rol: null }, /^Elige/], ['con un rol de Summit', { p_rol: 'socio' }, /^Elige/], ['con un rol que no abre nada', { p_rol: 'dueno_proceso' }, /^Elige/]]) await intacto('administrador', `dar de alta ${que}`, () => rpc('cliente_dar_de_alta', P1.tok, { p_nombre: 'X', p_correo: 'gen_no@prueba.local', p_rol: 'colaborador', ...x }), m)
+
+  // ── Rol: también otro administrador ──
+  const dos = await conAdmin(P1.tok, 'gen_dos')
+  ok('gente', 'el segundo administrador ve a su gente con su segundo factor', (await suGente(dos.tok)).length === 6, '6', String((await suGente(dos.tok)).length))
+  r = await haz('cambiar_rol', dos.tok, uno, { p_rol: 'administrador' })
+  ok('administrador', 'hacer administrador a alguien', r.s < 300 && (await rpc('cliente_mi_acceso', s1.access_token)).j[0]?.falta_segundo_factor === true, 'entra, y le pide su segundo factor', visto(r))
+  ok('gente', 'mandar sin segundo factor, recién nombrada administradora', rechazo(await haz('dar_de_baja', s1.access_token, dos.u), NO_ADMIN), 'rechazo', 'entró')
+  r = await haz('cambiar_rol', P1.tok, uno, { p_rol: 'colaborador' })
+  ok('administrador', 'quitarle la administración a otro', r.s < 300, 'entra', visto(r))
+  await intacto('administrador', 'ponerle el rol que ya tiene', () => haz('cambiar_rol', P1.tok, uno, { p_rol: 'colaborador' }), /ya tiene ese rol/)
+  for (const rol of ['socio', '', null]) await intacto('administrador', `cambiarle el rol a «${rol}»`, () => haz('cambiar_rol', P1.tok, uno, { p_rol: rol }), /^Elige/)
+
+  // ── Nadie sobre sí mismo ──
+  for (const [f, x] of [['dar_de_baja'], ['reactivar'], ['cambiar_rol', { p_rol: 'colaborador' }], ['cambiar_correo', { p_correo: 'gen_mio@prueba.local' }]]) await intacto('administrador', `cliente_${f}() sobre sí mismo`, () => haz(f, P1.tok, P1.u.adm, x), /^Tu propia cuenta/)
+
+  // ── Baja con la sesión abierta, y reactivación ──
+  let s = (await teclea('gen_uno')).j
+  await rest('POST', 'push_suscripciones', s.access_token, { usuario_id: uno, endpoint: 'https://push.prueba.local/gen_uno', p256dh: 'x', auth: 'x' }, 'return=minimal')
+  await pideLiga('gen_uno')
+  const ligaVieja = (await ligaDe(uno)).h
+  ok('gente', 'control: antes de la baja lee', await lee1(s.access_token) === 1, 'lee', 'no lee')
+  r = await haz('dar_de_baja', P1.tok, uno)
+  const t0 = performance.now()
+  if (!ok('administrador', 'dar de baja', r.s < 300, 'entra', visto(r))) return
+  for (const f of ['cliente_mi_acceso', ...Object.keys(CLIENTE), 'cliente_soportes', 'cliente_gente', 'cliente_bitacora_gente']) {
+    const x = await rpc(f, s.access_token)
+    ok('de baja', `${f}() con la sesión que tenía abierta`, x.s === 200 && x.n === 0, 'nada', visto(x))
+    if (f === 'cliente_mi_acceso') console.log(`   una sesión abierta deja de leer en la siguiente consulta: ${Math.round(performance.now() - t0)} ms después de confirmar la baja`)
+  }
+  const cerrada = async (cuando) => {
+    ok('de baja', `renovar la sesión ${cuando}`, !conSesion(await AUTH('POST', '/token?grant_type=refresh_token', null, { refresh_token: s.refresh_token })), 'no abre', 'abre')
+    ok('de baja', `usar la sesión en Auth ${cuando}`, (await AUTH('GET', '/user', s.access_token)).s >= 400, 'rechazo', 'entra')
+    ok('de baja', `usar la liga que ya tenía ${cuando}`, !conSesion(await usaLiga(ligaVieja)), 'no abre', 'abre')
+  }
+  await espera(1100)
+  await cerrada('de antes')
+  ok('de baja', 'entrar con su contraseña', !conSesion(await teclea('gen_uno')), 'no entra', 'entra')
+  await pideLiga('gen_uno')
+  ok('de baja', 'entrar con una liga nueva', !conSesion(await usaLiga((await ligaDe(uno)).h)), 'no entra', 'entra')
+  igual('de baja', 'sesiones y teléfonos de aviso que quedan', await dios.sql(`select concat_ws(' ', (select count(*) from auth.sessions where user_id = '${uno}'), (select count(*) from public.push_suscripciones where usuario_id = '${uno}'))`), '0 0')
+  await intacto('administrador', 'dar de baja dos veces', () => haz('dar_de_baja', P1.tok, uno), /ya está dada de baja/)
+  // Summit no la regresa: ni por la API, ni con la llave de servicio.
+  for (const [p, tok] of [['socio', T.socio], ['socio_2', T.socio_2], ['service_role', E.SERVICIO]]) await intacto(p, 'reactivar a quien dio de baja su empresa', () => rest('PATCH', `usuarios?id=eq.${uno}`, tok, { activo: true }, 'return=representation'), /la dio de baja su empresa/)
+  r = await haz('reactivar', P1.tok, uno)
+  ok('administrador', 'reactivar', r.s < 300, 'entra', visto(r))
+  await espera(1100)
+  await cerrada('después de reactivarla')
+  s = (await teclea('gen_uno')).j
+  ok('gente', 'entrar otra vez con su contraseña de siempre', await lee1(s.access_token) === 1, 'entra', 'no entra')
+  await intacto('administrador', 'reactivar a quien ya está activa', () => haz('reactivar', P1.tok, uno), /ya está activa/)
+  // A quien dio de baja Summit sí la regresa Summit, y también su administrador, sin que revivan sus sesiones.
+  const deSummit = (activo) => rest('PATCH', `usuarios?id=eq.${uno}`, T.socio, { activo }, 'return=representation')
+  await deSummit(false); r = await deSummit(true)
+  ok('socio', 'reactivar a quien Summit dio de baja', r.n === 1, 'entra', visto(r))
+  await deSummit(false); r = await haz('reactivar', P1.tok, uno)
+  ok('administrador', 'reactivar a quien Summit dio de baja, sin revivir su sesión', r.s < 300 && await lee1(s.access_token) === 0, 'reactivada y sin sesión', visto(r))
+  await espera(1100)
+
+  // ── Correo ──
+  // Fue administradora un rato: ya no se le cambia. Quien nunca lo fue, sí.
+  await intacto('administrador', 'cambiarle el correo a quien administró la empresa', () => haz('cambiar_correo', P1.tok, uno, { p_correo: 'gen_otro@prueba.local' }), /o la administró/)
+  await intacto('administrador', 'cambiarle el correo a otro administrador', () => haz('cambiar_correo', P1.tok, dos.u, { p_correo: 'gen_otro@prueba.local' }), /no se cambia desde aquí/)
+  const tres = (await alta(P1.tok, 'gen_tres', 'colaborador')).j
+  await recupera('gen_tres', tres)
+  s = (await teclea('gen_tres')).j
+  await pideLiga('gen_tres')
+  const ligaTres = (await ligaDe(tres)).h
+  for (const [que, correo] of [['de otra empresa', correoDe('corte_gq_resp')], ['de Summit', correoDe('socio')], ['de su propia empresa', correoDe('corte_gp_resp')], ['mal escrito', 'x'], ['vacío', '']]) await intacto('administrador', `cambiarle el correo por uno ${que}`, () => haz('cambiar_correo', P1.tok, tres, { p_correo: correo }), CORREO_NO)
+  await intacto('administrador', 'cambiarle el correo por el mismo', () => haz('cambiar_correo', P1.tok, tres, { p_correo: ' GEN_tres@prueba.local' }), /ya es su correo/)
+  r = await haz('cambiar_correo', P1.tok, tres, { p_correo: ' GEN_tres_b@prueba.local ' })
+  ok('administrador', 'cambiarle el correo a su gente', r.s < 300, 'entra', visto(r))
+  igual('base', 'el correo nuevo, en los tres sitios', await bd.sql(`select concat_ws(' ', a.email, u.correo, (select identity_data ->> 'email' from auth.identities where user_id = a.id)) from auth.users a join public.usuarios u using (id) where a.id = '${tres}'`), Array(3).fill(correoDe('gen_tres_b')).join(' '))
+  await espera(1100)
+  ok('gente', 'la liga pedida antes del cambio', !conSesion(await usaLiga(ligaTres)), 'no abre', 'abre')
+  ok('gente', 'la sesión de antes del cambio', (await AUTH('GET', '/user', s.access_token)).s >= 400 && await lee1(s.access_token) === 0 && !conSesion(await AUTH('POST', '/token?grant_type=refresh_token', null, { refresh_token: s.refresh_token })), 'cerrada', 'sigue')
+  ok('gente', 'entrar con el correo nuevo y no con el anterior', conSesion(await teclea('gen_tres_b')) && !conSesion(await teclea('gen_tres')), 'sólo el nuevo', 'no')
+  await intacto('Summit', 'cambiarle el correo Summit', () => rpc('cambiar_correo_de_acceso', E.SERVICIO, { p_socio: id('socio'), p_usuario: tres, p_correo: 'gen_x@prueba.local' }), /empresa de plataforma/)
+
+  // ── Devolver el acceso, con el correo que enseñó la lista ──
+  let fila = (await suGente(P1.tok)).find((x) => x.cuenta === P1.u.resp)
+  r = await devuelve(P1.tok, fila.cuenta, fila.correo)
+  ok('administrador', 'devolver el acceso con el correo de la lista', r.s < 300 && (await suGente(P1.tok)).find((x) => x.cuenta === P1.u.resp).cortada === false, 'entra', visto(r))
+  await recupera('corte_gp_resp', P1.u.resp)
+  const resp = (await teclea('corte_gp_resp')).j.access_token
+  ok('gente', 'entrar después de que se lo devolvieron', await lee1(resp) === 1, 'entra', 'no entra')
+  // A una cortada se le puede corregir el correo antes, y dar de baja no se la devuelve.
+  r = await haz('cambiar_correo', P1.tok, P1.u.colab, { p_correo: 'gen_colab@prueba.local' })
+  ok('administrador', 'corregirle el correo a una cortada', r.s < 300, 'entra', visto(r))
+  ok('administrador', 'devolverlo con el correo de antes', rechazo(await devuelve(P1.tok, P1.u.colab, correoDe('corte_gp_colab')), /no es el que confirmaste/), 'rechazo', 'entró')
+  await haz('dar_de_baja', P1.tok, P1.u.baja); await haz('reactivar', P1.tok, P1.u.baja)
+  await espera(1100)
+  ok('gente', 'una cortada, de baja y reactivada, sigue cortada', await bd.sql(`select public.acceso_cortado('${P1.u.baja}')`) === 't' && !conSesion(await teclea('corte_gp_baja')), 'cortada', 'entra')
+
+  // ── Quién no puede ──
+  const cortadoAdm = await enPlataforma('gz', { otro: 'administrador' })
+  const colabTok = (await teclea('gen_tres_b')).j.access_token
+  const admBaja = await conAdmin(cortadoAdm.tok, 'gen_adm_baja')
+  await haz('dar_de_baja', cortadoAdm.tok, admBaja.u)
+  const intrusos = [...Object.entries(T).filter(([p]) => !(CUENTAS[p]?.cliente?.[1] === 'administrador' && !CUENTAS[p].aal1)).map(([p, tok]) => [p, tok, p === 'anon' ? SIN_PERMISO : NO_ADMIN]), ['service_role', E.SERVICIO, SIN_PERMISO],
+    ['un responsable de la empresa', resp, NO_ADMIN], ['un colaborador de la empresa', colabTok, NO_ADMIN], ['el administrador sin segundo factor', P1.aal1, NO_ADMIN], ['un administrador de baja', admBaja.tok, NO_ADMIN]]
+  const soporteG = await rpc('soporte_solicitar', T.socio, { p_org: P1.o, p_persona: id('consultor_p'), p_motivo: 'x' })
+  r = await rpc('cliente_responder_soporte', P1.tok, { p_id: soporteG.j, p_autoriza: true })
+  ok('siembra', 'hay un soporte autorizado en esa empresa', r.s < 300, 'sí', visto(soporteG) + visto(r))
+  intrusos.push(['consultor_p con soporte', T.consultor_p, NO_ADMIN])
+  let foto = await estado()
+  for (const [p, tok, motivo] of intrusos) {
+    for (const [f, x] of Object.entries(DE_GENTE)) { r = await rpc(f, tok, x(uno)); ok(p, `${f}()`, rechazo(r, motivo), 'rechazo', visto(r)) }
+    for (const f of ['cliente_gente', 'cliente_bitacora_gente']) { r = await rpc(f, tok); ok(p, `${f}()`, motivo === SIN_PERMISO ? rechazo(r, motivo) : r.s === 200 && r.n === 0, 'nada', visto(r)) }
+  }
+  igual('todas', 'nada cambió con esos intentos', await estado(), foto)
+  // Un administrador, con quien no es de los suyos: lo mismo que con quien no existe.
+  for (const [p, tok] of [['administrador', P2.tok], ['administrador de consultoría', cTok], ['cli_p_admin', T.cli_p_admin], ['cli_admin', T.cli_admin]]) for (const [f, x] of Object.entries(DE_GENTE)) if (f !== 'cliente_dar_de_alta') {
+    const textos = new Set()
+    for (const [que, u] of [['quien no existe', id('no hay')], ['alguien de otra empresa', uno], ['el administrador de otra', P1.u.adm], ['un socio', id('socio')], ['personal con asignación', id('consultor')], ['una cuenta sin empresa', id('nuevo')], ['nadie', null]]) {
+      r = await rpc(f, tok, x(u)); textos.add(`${r.s} ${r.t}`)
+      ok(p, `${f}() con ${que}`, rechazo(r, NO_ESTA), 'rechazo', visto(r))
+    }
+    igual(p, `${f}(): el rechazo no dice si existe`, textos.size, 1)
+  }
+  igual('todas', 'tampoco con lo ajeno', await estado(), foto)
+  // Escribir directo, sin las funciones.
+  for (const [p, tok] of [['administrador', P1.tok], ['responsable', resp], ['socio', T.socio], ['service_role', E.SERVICIO], ['consultor_p con soporte', T.consultor_p]]) {
+    for (const [que, m, ruta, x] of [['asignar', 'POST', 'usuarios_organizaciones', { usuario_id: id('nuevo'), org_id: P1.o, rol_cliente: 'colaborador' }], ['cambiar un rol', 'PATCH', `usuarios_organizaciones?usuario_id=eq.${uno}`, { rol_cliente: 'administrador' }], ['mudar de empresa', 'PATCH', `usuarios_organizaciones?usuario_id=eq.${uno}`, { org_id: P2.o }],
+      ['cambiar la persona', 'PATCH', `usuarios_organizaciones?usuario_id=eq.${uno}`, { usuario_id: id('nuevo') }], ['quitar', 'DELETE', `usuarios_organizaciones?usuario_id=eq.${uno}`]]) {
+      r = await rest(m, ruta, tok, x, m === 'POST' ? 'return=minimal' : 'return=representation')
+      ok(p, `${que} directo en las asignaciones de una de plataforma`, denegado(r) || intacta(r) || rechazo(r, PLAT), 'rechazo', visto(r))
+    }
+    for (const u of [uno, id('consultor')]) { r = await rest('PATCH', `usuarios?id=eq.${u}`, tok, { correo: 'gen_disfraz@prueba.local' }, 'return=representation'); ok(p, 'escribir el correo de una ficha', intacta(r) || rechazo(r, /se cambia con «Cambiar correo de acceso»|los cambia la firma/), 'rechazo', visto(r)) }
+  }
+  igual('todas', 'ni escribiendo directo', await estado(), foto)
+  r = await rest('PATCH', `usuarios?id=eq.${id('socio')}`, T.socio, { correo: 'gen_disfraz@prueba.local' }, 'return=representation')
+  ok('socio', 'escribir el correo de su propia ficha', rechazo(r, /se cambia con/), 'rechazo', visto(r))
+  r = await ensayo('PATCH', `usuarios?id=eq.${uno}`, colabTok, { activo: false }); ok('gente', 'dar de baja por la ficha a otra persona', intacta(r), 'nada', visto(r))
+  r = await ensayo('PATCH', `usuarios?id=eq.${uno}`, P1.tok, { activo: false }); ok('administrador', 'dar de baja por la ficha, sin la función', intacta(r) || rechazo(r, /^Sólo un socio/), 'rechazo', visto(r))
+  igual('catálogo', 'las funciones que escriben en `usuarios`: cada una revisa el permiso', await bd.filas(`select proname from pg_proc where pronamespace = 'public'::regnamespace and prosrc ~* '(insert\\s+into|update|delete\\s+from)\\s+public\\.usuarios\\M'`).then((l) => l.map((y) => y.proname)), ['cambiar_correo_de_acceso', 'cliente_cambiar_correo', 'cliente_dar_de_alta', 'cliente_dar_de_baja', 'cliente_reactivar', 'crear_perfil_usuario'])
+
+  // ── En consultoría ──
+  r = await alta(cTok, 'gen_cons', 'responsable')
+  ok('administrador de consultoría', 'dar de alta', r.s === 200, 'entra', visto(r))
+  const cons = r.j
+  await recupera('gen_cons', cons)
+  s = (await teclea('gen_cons')).j
+  ok('gente de consultoría', 'entrar con la contraseña que puso', await lee1(s.access_token) === 1, 'entra', 'no entra')
+  await intacto('administrador de consultoría', 'cambiarle el correo', () => haz('cambiar_correo', cTok, cons, { p_correo: 'gen_x@prueba.local' }), /lo cambia Summit/)
+  r = await haz('dar_de_baja', cTok, cons)
+  ok('administrador de consultoría', 'dar de baja', r.s < 300 && await lee1(s.access_token) === 0, 'entra', visto(r))
+  await espera(1100)
+  ok('gente de consultoría', 'entrar de baja', !conSesion(await teclea('gen_cons')), 'no entra', 'entra')
+  r = await haz('reactivar', cTok, cons); const rolC = await haz('cambiar_rol', cTok, cons, { p_rol: 'colaborador' })
+  ok('administrador de consultoría', 'reactivar y cambiar el rol', r.s < 300 && rolC.s < 300, 'entra', visto(r) + visto(rolC))
+  // Convertirla corta también a quien dio de alta él.
+  await convierte(C1.o)
+  ok('gente de consultoría', 'al convertir, también se corta', await bd.sql(`select public.acceso_cortado('${cons}')`) === 't', 'cortada', 'no')
+  ok('administrador de consultoría', 'manejar gente después de convertir', rechazo(await haz('dar_de_baja', cTok, cons), NO_ADMIN), 'rechazo', 'entró')
+
+  // ── Una empresa de pruebas ──
+  const devAdm = await cuentaNueva('gen_dev_adm')
+  await bd.sql(`update public.usuarios set es_dev = true where id = '${devAdm}'; insert into public.usuarios_organizaciones (usuario_id, org_id, rol_cliente) values ('${devAdm}', '${id('D')}', 'administrador')`)
+  const devTok = await segundoFactor((await teclea('gen_dev_adm')).j.access_token)
+  r = await alta(devTok, 'gen_dev_uno')
+  ok('administrador de pruebas', 'dar de alta deja la cuenta en su partición', r.s === 200 && await bd.sql(`select es_dev from public.usuarios where correo = 'gen_dev_uno@prueba.local'`) === 't', 'de pruebas', visto(r))
+
+  // ── A la vez ──
+  const PG = (u, q) => `select set_config('request.jwt.claims', json_build_object('sub', '${u}', 'role', 'authenticated', 'aal', 'aal2', 'session_id', (select id from auth.sessions where user_id = '${u}' and aal = 'aal2' limit 1))::text, true); select set_config('role', 'authenticated', true); ${q}`
+  // Personal de Summit asignado sólo a esa empresa: está en ella, pero no es su gente. Se deshace.
+  const firma = id('socio_2'), argumentos = { cliente_dar_de_baja: '', cliente_reactivar: '', cliente_cambiar_rol: ", 'colaborador'", cliente_cambiar_correo: ", 'gen_firma@prueba.local'" }
+  for (const [f, mas] of Object.entries(argumentos)) {
+    const s = await bd.prueba(`begin; delete from public.usuarios_organizaciones where usuario_id = '${firma}'; insert into public.usuarios_organizaciones (usuario_id, org_id) values ('${firma}', '${P2.o}'); ${PG(P2.u.adm, `select 'llegó'; select public.${f}('${firma}'${mas})`)}; rollback`)
+    ok('administrador', `${f}() con personal de Summit asignado a su empresa`, s.t.includes('llegó') && /Esa persona no está en tu empresa/.test(s.error ?? ''), 'rechazo', s.t.slice(-200))
+  }
+  // La primera se queda dentro de su transacción mientras entra la segunda por la API.
+  const cruza = async (que, primera, segunda, debe) => {
+    await bd.sql(`begin; ${primera}`)
+    let lista = false
+    const p = segunda().then((x) => { lista = true; return x })
+    await espera(700)
+    const espero = !lista
+    await bd.sql('reset role; commit')
+    const x = await p
+    ok('a la vez', `${que}: la segunda espera y se rechaza`, espero && rechazo(x, debe), 'espera y rechazo', `${espero ? '' : 'no esperó · '}${visto(x)}`)
+  }
+  const V = await enPlataforma('gv', {}), v2 = await conAdmin(V.tok, 'gen_v2')
+  await cruza('dos administradores se dan de baja', PG(V.u.adm, `select public.cliente_dar_de_baja('${v2.u}')`), () => haz('dar_de_baja', v2.tok, V.u.adm), /Ya no eres administrador|^Sólo el administrador/)
+  igual('a la vez', 'administradores activos que quedan', await admins(V.o), 1)
+  await haz('reactivar', V.tok, v2.u); await espera(1100)
+  v2.tok = await segundoFactor2('gen_v2', v2.u)
+  await cruza('uno le quita la administración al otro mientras éste lo da de baja', PG(V.u.adm, `select public.cliente_cambiar_rol('${v2.u}', 'colaborador')`), () => haz('dar_de_baja', v2.tok, V.u.adm), /Ya no eres administrador|^Sólo el administrador/)
+  igual('a la vez', 'administradores activos que quedan después del cambio de rol', await admins(V.o), 1)
+  await haz('cambiar_rol', V.tok, v2.u, { p_rol: 'administrador' })
+  let sinNadie = 0, dobles = 0
+  for (const i of rango(12)) {
+    const otro = i % 2 ? ['dar_de_baja', {}] : ['cambiar_rol', { p_rol: 'colaborador' }]
+    await Promise.all([haz(otro[0], V.tok, v2.u, otro[1]), haz(otro[0], v2.tok, V.u.adm, otro[1])])
+    const n = +await admins(V.o)
+    if (n < 1) sinNadie++
+    if (n > 1) dobles++
+    await bd.sql(`update public.usuarios set activo = true where id in ('${V.u.adm}', '${v2.u}'); update public.usuarios_organizaciones set rol_cliente = 'administrador' where org_id = '${V.o}'`)
+    await dios.sql(`update auth.users set banned_until = null where id in ('${V.u.adm}', '${v2.u}')`)
+    await espera(1100)
+    V.tok = await segundoFactor2('corte_gv_adm', V.u.adm); v2.tok = await segundoFactor2('gen_v2', v2.u)
+  }
+  igual('a la vez', 'sin forzar: empresas que se quedaron sin administrador, y veces en que pasaron los dos rechazos', [sinNadie, dobles], [0, 0])
+  // El mismo correo desde dos empresas: una sola lo consigue.
+  await cruza('dos empresas dan de alta el mismo correo', PG(P1.u.adm, `select public.cliente_dar_de_alta('X', 'gen_mismo@prueba.local', 'colaborador')`), () => alta(P2.tok, 'gen_mismo'), NO_SIRVE)
+  let repes = 0
+  for (const i of rango(15)) { const dosA = await Promise.all([alta(P1.tok, `gen_par${i}`), alta(P2.tok, `gen_par${i}`)]); if (dosA.filter((x) => x.s === 200).length !== 1) repes++ }
+  igual('a la vez', 'el mismo correo sin forzar: veces en que no entró sólo una', repes, 0)
+  igual('base', 'personas de cliente en dos empresas', await bd.sql(`select count(*) from (select 1 from public.usuarios_organizaciones uo join public.usuarios u on u.id = uo.usuario_id where u.correo like 'gen\\_%' group by uo.usuario_id having count(*) > 1) x`), 0)
+  // Alta mientras Summit convierte: quien quede dentro sin contraseña, y con el corte de todos.
+  let sueltos = 0
+  for (const i of rango(12)) {
+    const x = await empresaCon(`gx${i}`, { adm: 'administrador' }), tok = await segundoFactor((await teclea(`corte_gx${i}_adm`)).j.access_token)
+    await Promise.all([convierte(x.o), espera(i * 3).then(() => alta(tok, `gen_conv${i}`))])
+    if (await bd.sql(`select count(*) from public.usuarios_organizaciones uo where uo.org_id = '${x.o}' and not public.acceso_cortado(uo.usuario_id)`) !== '0') sueltos++
+  }
+  igual('a la vez', 'dar de alta mientras se convierte: empresas con alguien sin corte', sueltos, 0)
+
+  // Cambiarle el correo mientras otro la hace administradora: el de una administradora no lo cambia nadie.
+  const alza = (await alta(P1.tok, 'gen_alza')).j
+  await cruza('cambiarle el correo mientras otro la hace administradora', PG(P1.u.adm, `select public.cliente_cambiar_rol('${alza}', 'administrador')`), () => haz('cambiar_correo', dos.tok, alza, { p_correo: 'gen_alza_x@prueba.local' }), /no se cambia desde aquí/)
+  let tardios = 0
+  for (const i of rango(12)) {
+    const u = (await alta(P1.tok, `gen_sube${i}`)).j
+    await Promise.all([haz('cambiar_rol', P1.tok, u, { p_rol: 'administrador' }), espera(i % 4).then(() => haz('cambiar_correo', dos.tok, u, { p_correo: `gen_sube${i}_x@prueba.local` }))])
+    if (await bd.sql(`select coalesce((select max(id) from public.audit_logs where tabla = 'usuarios' and registro_id = '${u}' and antes ->> 'correo' <> despues ->> 'correo') > (select max(id) from public.audit_logs where tabla = 'usuarios_organizaciones' and despues ->> 'usuario_id' = '${u}' and antes ->> 'rol_cliente' is distinct from 'administrador' and despues ->> 'rol_cliente' = 'administrador'), false)`) !== 'f') tardios++
+    await haz('dar_de_baja', P1.tok, u)
+  }
+  igual('a la vez', 'sin forzar: correos cambiados a quien ya era administradora', tardios, 0)
+  await haz('dar_de_baja', P1.tok, alza)
+  // Tres administradores, cada uno contra el siguiente.
+  const R3 = await enPlataforma('gw', {}), rueda = [{ u: R3.u.adm, tok: R3.tok }, await conAdmin(R3.tok, 'gen_w2'), await conAdmin(R3.tok, 'gen_w3')]
+  let vacias = 0, trabas = 0
+  for (const i of rango(8)) {
+    const x = await Promise.all(rueda.map((a, j) => (i % 2 ? haz('dar_de_baja', a.tok, rueda[(j + 1) % 3].u) : haz('cambiar_rol', a.tok, rueda[(j + 1) % 3].u, { p_rol: 'responsable' }))))
+    if (+await admins(R3.o) < 1) vacias++
+    if (x.some((y) => /deadlock/.test(y.t))) trabas++
+    await bd.sql(`update public.usuarios set activo = true where id in (${rueda.map((a) => lit(a.u)).join()}); update public.usuarios_organizaciones set rol_cliente = 'administrador' where org_id = '${R3.o}'`)
+    await dios.sql(`update auth.users set banned_until = null where id in (${rueda.map((a) => lit(a.u)).join()}) and banned_until is not null`)
+    await espera(1100)
+    for (const [j, n] of ['corte_gw_adm', 'gen_w2', 'gen_w3'].entries()) rueda[j].tok = await segundoFactor2(n, rueda[j].u)
+  }
+  igual('a la vez', 'tres administradores en rueda: empresas sin administrador, y trabadas', [vacias, trabas], [0, 0])
+
+  // ── Summit no da de baja al único administrador ──
+  // Por la ficha, en lote, con upsert, mandándolo a pruebas o directo en Auth. La consola, sí.
+  const UNICO = /^Es el único administrador activo de su empresa/
+  const U = await enPlataforma('gu', { cortado: 'administrador' }), fichaU = `usuarios?id=eq.${U.u.adm}`
+  const enAuth = (u, x) => AUTH('PUT', `/admin/users/${u}`, E.SERVICIO, x)
+  const cede = async (p, que, fn, cond) => { const a = await estado(), y = await fn(); ok(p, que, cond(y) && a === await estado(), 'rechazo, y nada cambia', visto(y)) }
+  for (const [p, tok] of [['socio', T.socio], ['socio_2', T.socio_2], ['service_role', E.SERVICIO]]) {
+    await intacto(p, 'dar de baja al único administrador', () => rest('PATCH', fichaU, tok, { activo: false }, 'return=representation'), UNICO)
+    await intacto(p, 'pasar al único administrador a pruebas', () => rest('PATCH', fichaU, tok, { es_dev: true }, 'return=representation'), UNICO)
+    await cede(p, 'dar de baja al único administrador con upsert', () => rest('POST', 'usuarios?on_conflict=id', tok, { id: U.u.adm, nombre: 'x', correo: correoDe('corte_gu_adm'), activo: false }, 'resolution=merge-duplicates,return=minimal'), (y) => rechazo(y, UNICO) || denegado(y))
+    await cede(p, 'hacer personal al único administrador', () => rest('PATCH', fichaU, tok, { rol: 'consultor' }, 'return=representation'), (y) => y.s >= 400)
+    await cede(p, 'borrar la ficha del único administrador', () => rest('DELETE', fichaU, tok, undefined, 'return=representation'), (y) => y.s >= 400 || y.n === 0)
+  }
+  await cede('service_role', 'bloquear en Auth al único administrador', () => enAuth(U.u.adm, { ban_duration: '24h' }), (y) => y.s >= 400)
+  for (const [q, u] of [['al único administrador', U.u.adm], ['a alguien de plataforma', uno]]) for (const suave of [false, true]) await cede('service_role', `borrar en Auth ${q}${suave ? ', sin quitar su fila' : ''}`, () => AUTH('DELETE', `/admin/users/${u}`, E.SERVICIO, { should_soft_delete: suave }), (y) => y.s >= 400)
+  ok('administrador', 'sigue entrando después de esos intentos', await lee1(U.tok) === 1 && conSesion(await teclea('corte_gu_adm')), 'entra', 'no entra')
+  r = await rest('PATCH', `usuarios?id=eq.${U.u.cortado}`, T.socio, { activo: false }, 'return=representation')
+  ok('socio', 'dar de baja a un administrador que sigue cortado', r.n === 1, 'entra', visto(r))
+  // Con otro: uno sí, los dos no. Y no cuenta quien tiene la ficha activa y la cuenta bloqueada.
+  const u2 = await conAdmin(U.tok, 'gen_u2')
+  await intacto('service_role', 'dar de baja en lote a todos los administradores', () => rest('PATCH', `usuarios?id=in.(${U.u.adm},${u2.u})`, E.SERVICIO, { activo: false }, 'return=representation'), UNICO)
+  await cede('service_role', 'bloquear en Auth a un administrador sin darlo de baja', () => enAuth(u2.u, { ban_duration: '24h' }), (y) => y.s >= 400)
+  r = await rest('PATCH', `usuarios?id=eq.${u2.u}`, T.socio, { activo: false }, 'return=representation')
+  let b = await enAuth(u2.u, { ban_duration: '876000h' })
+  ok('socio', 'dar de baja a uno de dos administradores, y bloquearlo', r.n === 1 && b.s === 200, 'entra', visto(r) + visto(b))
+  await intacto('socio', 'dar de baja al que queda', () => rest('PATCH', fichaU, T.socio, { activo: false }, 'return=representation'), UNICO)
+  r = await rest('PATCH', `usuarios?id=eq.${u2.u}`, T.socio, { activo: true }, 'return=representation')
+  await intacto('socio', 'dar de baja al que queda, con el otro activo en su ficha y bloqueado en Auth', () => rest('PATCH', fichaU, T.socio, { activo: false }, 'return=representation'), UNICO)
+  b = await enAuth(u2.u, { ban_duration: 'none' })
+  ok('socio', 'control: reactivar y desbloquear', r.n === 1 && b.s === 200, 'entra', visto(r) + visto(b))
+  // A la vez que la empresa quita al otro, en los dos órdenes.
+  const comoSocio = (q) => `select set_config('request.jwt.claims', json_build_object('sub', '${id('socio')}', 'role', 'authenticated', 'aal', 'aal2')::text, true); select set_config('role', 'authenticated', true); ${q}`
+  const regresa = async () => {
+    await bd.sql(`update public.usuarios set activo = true where id in ('${U.u.adm}', '${u2.u}') and not activo; update public.usuarios_organizaciones set rol_cliente = 'administrador' where usuario_id = '${u2.u}'`)
+    await dios.sql(`update auth.users set banned_until = null where id in ('${U.u.adm}', '${u2.u}') and banned_until is not null`)
+    await espera(1100)
+    U.tok = await segundoFactor2('corte_gu_adm', U.u.adm)
+  }
+  const bajaDe = (tok, u) => rest('PATCH', `usuarios?id=eq.${u}`, tok, { activo: false }, 'return=representation')
+  await regresa()
+  for (const [que, q] of [['da de baja', `select public.cliente_dar_de_baja('${u2.u}')`], ['le quita el rol', `select public.cliente_cambiar_rol('${u2.u}', 'responsable')`]]) for (const [p, tok] of [['un socio', T.socio], ['service_role', E.SERVICIO]]) {
+    await cruza(`${p} da de baja al administrador mientras él ${que} al otro`, PG(U.u.adm, q), () => bajaDe(tok, U.u.adm), UNICO)
+    igual('a la vez', `administradores que quedan: ${p}, mientras él ${que} al otro`, await admins(U.o), 1)
+    await regresa()
+  }
+  await cruza('el administrador da de baja al otro mientras un socio lo da de baja a él', comoSocio(`update public.usuarios set activo = false where id = '${U.u.adm}'`), () => haz('dar_de_baja', U.tok, u2.u), /Ya no eres administrador|^Sólo el administrador/)
+  await regresa()
+  await cruza('dos socios dan de baja a los dos', comoSocio(`update public.usuarios set activo = false where id = '${u2.u}'`), () => bajaDe(T.socio_2, U.u.adm), UNICO)
+  await regresa()
+  await cruza('un socio da de baja a uno mientras bloquean en Auth al otro', `set local role postgres; update auth.users set banned_until = now() + interval '1 day' where id = '${u2.u}'`, () => bajaDe(T.socio, U.u.adm), UNICO)
+  await regresa()
+  let solas = 0
+  for (const i of rango(16)) {
+    await Promise.all([espera(i % 3).then(() => (i % 2 ? haz('dar_de_baja', U.tok, u2.u) : haz('cambiar_rol', U.tok, u2.u, { p_rol: 'responsable' }))), espera(i % 5).then(() => bajaDe(i % 4 < 2 ? T.socio : E.SERVICIO, U.u.adm))])
+    if (+await admins(U.o) < 1) solas++
+    await regresa()
+  }
+  igual('a la vez', 'sin forzar, Summit y el administrador: empresas que se quedaron sin administrador', solas, 0)
+  const consola = await bd.prueba(`begin; update public.usuarios set activo = false where id in ('${U.u.adm}', '${u2.u}') returning 'quedó'; rollback`)
+  ok('consola', 'dar de baja a los administradores en una emergencia', !consola.error && /quedó/.test(consola.t), 'entra', consola.t)
+  const solo = await empresaCon('gs', { adm: 'administrador' })
+  r = await bajaDe(T.socio, solo.u.adm)
+  ok('socio', 'en consultoría, dar de baja al único administrador', r.n === 1, 'entra', visto(r))
+
+  // ── La empresa entera a pruebas: su administrador dejaría de contar ──
+  const empresaDe = (o) => `organizaciones?id=eq.${o}`
+  const comoEsta = (o) => bd.sql(`select concat_ws('|', tipo_servicio, es_demo, public.tiene_administrador_activo(id)) from public.organizaciones where id = '${o}'`)
+  const cambiaA = (o, tok, x) => rest('PATCH', empresaDe(o), tok, x, 'return=representation')
+  const noPasa = async (p, que, o, fn, motivo) => { const a = await comoEsta(o), y = await fn(); ok(p, que, rechazo(y, motivo) && a === await comoEsta(o), `rechazo: ${motivo.source}, y nada cambia`, visto(y)) }
+  const NI_ENTRA_NI_SALE = /^Una empresa de plataforma no entra ni sale de pruebas/, OTRO_LADO = /^La empresa y su gente no están del mismo lado/
+  await bd.sql(`update public.usuarios set activo = false where id = '${u2.u}'`)
+  igual('siembra', 'empresa de plataforma con un solo administrador activo', [await comoEsta(U.o), await admins(U.o)], ['plataforma|f|t', '1'])
+  for (const [que, x] of [['pasar a pruebas una empresa de plataforma', { es_demo: true }], ['regresarla a consultoría y pasarla a pruebas a la vez', { es_demo: true, tipo_servicio: 'consultoria' }], ['pasarla a pruebas con otro cambio', { es_demo: true, razon_social: 'x' }]]) {
+    await noPasa('service_role', que, U.o, () => cambiaA(U.o, E.SERVICIO, x), NI_ENTRA_NI_SALE)
+  }
+  await noPasa('service_role', 'pasar a pruebas varias empresas, una de plataforma', U.o, () => rest('PATCH', `organizaciones?id=in.(${U.o},${solo.o})`, E.SERVICIO, { es_demo: true }, 'return=representation'), NI_ENTRA_NI_SALE)
+  r = await cambiaA(U.o, T.socio, { es_demo: true })
+  ok('socio', 'pasar a pruebas una empresa de plataforma', (r.s >= 400 || r.n === 0) && await comoEsta(U.o) === 'plataforma|f|t', 'rechazo', visto(r))
+  // Los tres pasos seguidos, como los daría alguien con la llave: ninguno entra.
+  const pasos = [await cambiaA(U.o, E.SERVICIO, { es_demo: true }), await bajaDe(E.SERVICIO, U.u.adm), await cambiaA(U.o, E.SERVICIO, { es_demo: false })]
+  ok('service_role', 'a pruebas, baja del único administrador y de regreso', rechazo(pasos[0], NI_ENTRA_NI_SALE) && rechazo(pasos[1], UNICO) && await comoEsta(U.o) === 'plataforma|f|t' && await lee1(U.tok) === 1, 'sigue con su administrador', pasos.map(visto).join(' · '))
+  r = await cambiaA(U.o, E.SERVICIO, { razon_social: 'Corte gu', es_demo: false })
+  ok('service_role', 'control: guardar esa empresa sin cambiar la marca', r.n === 1, 'entra', visto(r))
+
+  // En consultoría la marca sí cambia; lo que no pasa es convertirla con la gente del otro lado.
+  const Y = await empresaCon('gy', { adm: 'administrador' }), vacia = await empresaCon('gy0', {})
+  for (const [que, o] of [['con gente', Y.o], ['sin gente', vacia.o]]) {
+    await noPasa('service_role', `convertir y pasar a pruebas a la vez una empresa ${que}`, o, () => cambiaA(o, E.SERVICIO, { es_demo: true, tipo_servicio: 'plataforma' }), que === 'con gente' ? OTRO_LADO : /^Sólo un socio decide/)
+    await noPasa('socio', `convertir y pasar a pruebas a la vez una empresa ${que}`, o, () => cambiaA(o, T.socio, { es_demo: true, tipo_servicio: 'plataforma' }), /^La partición de una fila no se cambia/)
+  }
+  r = await cambiaA(Y.o, E.SERVICIO, { es_demo: true })
+  ok('service_role', 'en consultoría, pasar una empresa a pruebas', r.n === 1 && await comoEsta(Y.o) === 'consultoria|t|f', 'entra', visto(r))
+  await noPasa('socio_dev', 'convertir una empresa de pruebas con gente real', Y.o, () => cambiaA(Y.o, T.socio_dev, { tipo_servicio: 'plataforma' }), OTRO_LADO)
+  r = await cambiaA(Y.o, E.SERVICIO, { es_demo: false })
+  ok('service_role', 'en consultoría, sacar una empresa de pruebas', r.n === 1 && await comoEsta(Y.o) === 'consultoria|f|t', 'entra', visto(r))
+  // A la vez, en los dos órdenes.
+  const comoServicio = (q) => `select set_config('request.jwt.claims', '{"role":"service_role"}', true); select set_config('role', 'service_role', true); ${q}`
+  await cruza('pasarla a pruebas mientras un socio la convierte', comoSocio(`update public.organizaciones set tipo_servicio = 'plataforma' where id = '${Y.o}'`), () => cambiaA(Y.o, E.SERVICIO, { es_demo: true }), NI_ENTRA_NI_SALE)
+  igual('a la vez', 'la empresa convertida sigue siendo real', (await comoEsta(Y.o)).slice(0, 12), 'plataforma|f')
+  const Y2 = await empresaCon('gy2', { adm: 'administrador' })
+  await bd.sql(`begin; ${comoServicio(`update public.organizaciones set es_demo = true where id = '${Y2.o}'`)}`)
+  const tarde = convierte(Y2.o)
+  await espera(700)
+  await bd.sql('reset role; commit')
+  r = await tarde
+  ok('a la vez', 'convertirla mientras la pasan a pruebas', (r.s >= 400 || r.n === 0) && (await comoEsta(Y2.o)).startsWith('consultoria|t'), 'rechazo', visto(r))
+  // Una de pruebas de verdad, con su gente de pruebas: se convierte, y ya no sale.
+  await bd.sql(`update public.usuarios set es_dev = true where id = '${Y2.u.adm}'`)
+  r = await cambiaA(Y2.o, T.socio_dev, { tipo_servicio: 'plataforma' })
+  ok('socio_dev', 'control: convertir una empresa de pruebas con gente de pruebas', r.n === 1, 'entra', visto(r))
+  await noPasa('service_role', 'sacar de pruebas una empresa de plataforma', Y2.o, () => cambiaA(Y2.o, E.SERVICIO, { es_demo: false }), NI_ENTRA_NI_SALE)
+  await noPasa('service_role', 'sacarla de pruebas con upsert', Y2.o, () => rest('POST', 'organizaciones?on_conflict=id', E.SERVICIO, { id: Y2.o, razon_social: 'x', es_demo: false }, 'resolution=merge-duplicates,return=minimal'), NI_ENTRA_NI_SALE)
+  const desdeConsola = await bd.prueba(`begin; update public.organizaciones set es_demo = true where id = '${U.o}' returning 'quedó'; rollback`)
+  ok('consola', 'cambiar la marca de una empresa de plataforma', !desdeConsola.error && /quedó/.test(desdeConsola.t), 'entra', desdeConsola.t)
+
+  // ── Registrarse sobre una cuenta que dio de alta su empresa, y entrar por upsert ──
+  const reg = (await alta(P1.tok, 'gen_reg')).j
+  await espera(1100)
+  for (const [que, va] of [['registrarse con ese correo', () => AUTH('POST', '/signup', null, { email: correoDe('gen_reg'), password: `${E.CLAVE}R`, data: { nombre: 'Otro' } })], ['pedir otra vez la liga de registro', () => AUTH('POST', '/resend', null, { type: 'signup', email: correoDe('gen_reg') })],
+    ['generar una liga de registro', () => AUTH('POST', '/admin/generate_link', E.SERVICIO, { type: 'signup', email: correoDe('gen_reg'), password: `${E.CLAVE}R` })], ['invitar a ese correo', () => AUTH('POST', '/invite', E.SERVICIO, { email: correoDe('gen_reg') })]]) {
+    const y = await va(), h = y.j?.hashed_token
+    ok('recién dada de alta', que, !conSesion(y) && !(h && conSesion(await usaLiga(h, 'signup'))) && !conSesion(await teclea('gen_reg', `${E.CLAVE}R`)) && await dios.sql(`select concat_ws('|', a.encrypted_password = '', u.nombre, u.rol, (select count(*) from auth.sessions where user_id = a.id)) from auth.users a join public.usuarios u using (id) where a.id = '${reg}'`) === 't|gen_reg|cliente|0', 'no abre, ni le pone contraseña', visto(y))
+  }
+  await haz('dar_de_baja', P1.tok, reg)
+  for (const [p, tok] of [['socio', T.socio], ['service_role', E.SERVICIO], ['administrador', P1.tok], ['administrador de otra', P2.tok]]) for (const [que, x] of [['reactivar', { correo: correoDe('gen_reg'), activo: true }], ['cambiar el correo', { correo: correoDe('gen_robado'), activo: false }]]) {
+    await cede(p, `${que} con upsert`, () => rest('POST', 'usuarios?on_conflict=id', tok, { id: reg, nombre: 'gen_reg', ...x }, 'resolution=merge-duplicates,return=minimal'), (y) => denegado(y) || rechazo(y, /la dio de baja su empresa|se cambia con «Cambiar correo de acceso»/))
+  }
+
+  // ── La bitácora ──
+  // Summit no ve nada de esa gente: ni en la pantalla ni en la tabla. Se revoca el soporte para medirlo.
+  await rpc('cliente_revocar_soporte', P1.tok, { p_id: soporteG.j })
+  const datos = /gen_uno|gen_dos|gen_tres|gen_colab|Ana Uno/
+  for (const p of ['socio', 'socio_2', 'socio_dev', 'consultor', 'consultor_p', 'administracion']) {
+    r = await rest('GET', `audit_logs?select=*&id=gt.${inicio}&or=(registro_id.in.(${[uno, dos.u, tres].join()}),org_id.eq.${P1.o})&order=id`, T[p])
+    // Lo único suyo que sigue saliendo es lo que Summit mismo hizo: su baja y su reactivación de arriba.
+    ok(p, 'leer en la tabla lo que el administrador hizo con su gente', r.s === 200 && r.j.every((x) => x.org_id === null && x.tabla !== 'usuarios_organizaciones' && x.usuario_id !== P1.u.adm && x.usuario_id !== dos.u && (x.antes?.activo !== undefined ? x.usuario_id === id('socio') : true)), 'nada', JSON.stringify(r.j?.find((x) => x.org_id !== null || x.usuario_id === P1.u.adm) ?? r.t).slice(0, 160))
+  }
+  let pag = [], ultimo = null
+  do { r = await rpc('bitacora_legible', T.socio, { p_con_ruido: true, ...(ultimo ? { p_antes_de: ultimo } : {}) }); pag.push(...r.j); ultimo = r.j.at(-1)?.id } while (r.n && ultimo > inicio)
+  pag = pag.filter((x) => x.id > inicio && [uno, dos.u, tres, P1.u.adm].includes(x.usuario_id ?? ''))
+  igual('socio', 'bitacora_legible(): lo que hizo esa gente', pag.map((x) => `${x.tabla} ${x.operacion}`), [])
+  const mia = async (tok) => (await rpc('cliente_bitacora_gente', tok)).j
+  let h = await mia(P1.tok)
+  igual('administrador', 'cliente_bitacora_gente(): columnas', Object.keys(h[0]).sort().join(), 'antes,autor,cuando,despues,hecho,id,persona')
+  const de = (persona) => h.filter((x) => x.persona === persona).reverse().map((x) => `${x.hecho} · ${x.autor}${x.antes || x.despues ? ` · ${x.antes ?? ''}→${x.despues ?? ''}` : ''}`).join(' | ')
+  igual('administrador', 'su bitácora cuenta lo de una persona, en orden y con quién fue', de('Ana Uno'), 'alta · corte_gp_adm · →responsable | rol · gen_dos · responsable→administrador | rol · corte_gp_adm · administrador→colaborador | baja · corte_gp_adm | reactivacion · corte_gp_adm | baja · Summit | reactivacion · Summit | baja · Summit | reactivacion · corte_gp_adm')
+  igual('administrador', 'su bitácora cuenta el cambio de correo', de('gen_tres'), `alta · corte_gp_adm · →colaborador | correo · corte_gp_adm · ${correoDe('gen_tres')}→${correoDe('gen_tres_b')}`)
+  igual('administrador', 'su bitácora cuenta el corte y la devolución', de('corte_gp_resp'), 'alta · Summit · →responsable | corte · Summit | devuelto · corte_gp_adm')
+  const ajena = await mia(P2.tok)
+  ok('administrador', 'cliente_bitacora_gente(): nada de otra empresa', ajena.length > 0 && !datos.test(JSON.stringify(ajena)) && !h.some((x) => /gq/.test(JSON.stringify(x))), 'sólo lo suyo', 'algo ajeno')
+  // Quien llega de otra empresa (hoy, sólo por la consola) no trae su historia.
+  const muda = await bd.prueba(`begin; delete from public.usuarios_organizaciones where usuario_id = '${uno}'; insert into public.usuarios_organizaciones (usuario_id, org_id, rol_cliente) values ('${uno}', '${P2.o}', 'colaborador'); ${PG(P2.u.adm, `select string_agg(hecho, ',' order by id) from public.cliente_bitacora_gente() where persona = 'Ana Uno'`)}; rollback`)
+  igual('administrador', 'su bitácora no cuenta lo de antes de que esa persona llegara', muda.t.split('\n').at(-1), 'alta')
+  // Quien hizo algo y ya no está sale como se llamaba entonces: ni con el nombre que le pusieron en otra empresa, ni como Summit.
+  await empresaCon('gau', { adm: 'administrador' })
+  const X2 = await empresaCon('gav', { adm: 'administrador' })
+  const x1Tok = await segundoFactor((await teclea('corte_gau_adm')).j.access_token)
+  const va = await conAdmin(x1Tok, 'gen_autora'), pasa = await conAdmin(x1Tok, 'gen_pasa'), queda = await conAdmin(x1Tok, 'gen_queda')
+  for (const [q, n] of [[va, 'gen_hizo_va'], [pasa, 'gen_hizo_pasa'], [queda, 'gen_hizo_queda']]) if ((await alta(q.tok, n)).s !== 200) throw new Error(`no se dio de alta ${n}`)
+  const deFirma = await cuentaNueva('gen_firma'), hechaPorFirma = await bd.sql(`select id from public.usuarios where correo = '${correoDe('gen_hizo_va')}'`)
+  await bd.sql(`update public.usuarios set rol = 'socio' where id = '${deFirma}'`)
+  r = await rest('PATCH', `usuarios?id=eq.${hechaPorFirma}`, (await teclea('gen_firma')).j.access_token, { activo: false }, 'return=representation')
+  ok('siembra', 'un socio que después será cliente dio de baja a alguien', r.n === 1, 'sí', visto(r))
+  const socioHace = async (m, ruta, x) => { const y = await rest(m, ruta, T.socio, x, m === 'POST' ? 'return=minimal' : 'return=representation'); if (y.s >= 300) throw new Error(`${m} ${ruta}: ${visto(y)}`) }
+  await socioHace('DELETE', `usuarios_organizaciones?usuario_id=in.(${va.u},${pasa.u})`)
+  await socioHace('POST', 'usuarios_organizaciones', { usuario_id: va.u, org_id: X2.o, rol_cliente: 'responsable' })
+  await socioHace('PATCH', `usuarios?id=eq.${pasa.u}`, { rol: 'consultor' })
+  await socioHace('PATCH', `usuarios?id=eq.${deFirma}`, { rol: 'cliente' })
+  await socioHace('POST', 'usuarios_organizaciones', { usuario_id: deFirma, org_id: X2.o, rol_cliente: 'responsable' })
+  for (const u of [va.u, pasa.u, deFirma]) await socioHace('PATCH', `usuarios?id=eq.${u}`, { nombre: 'Nombre Nuevo En Otra' })
+  await socioHace('PATCH', `usuarios?id=eq.${queda.u}`, { nombre: 'Nombre De Hoy Aquí' })
+  h = await mia(x1Tok)
+  const autorDe = (persona, hecho) => h.filter((x) => x.persona === persona && x.hecho === hecho).map((x) => x.autor).join()
+  igual('administrador', 'autora que se fue a otra empresa: el nombre que tenía', autorDe('gen_hizo_va', 'alta'), 'gen_autora')
+  igual('administrador', 'autora que pasó a ser personal: su nombre, no «Summit»', autorDe('gen_hizo_pasa', 'alta'), 'gen_pasa')
+  igual('administrador', 'autora que sigue aquí: su nombre de hoy', autorDe('gen_hizo_queda', 'alta'), 'Nombre De Hoy Aquí')
+  igual('administrador', 'lo que hizo alguien de Summit que hoy es cliente de otra', autorDe('gen_hizo_va', 'baja'), 'Summit')
+  igual('administrador', 'nadie que se fue sale con el nombre de hoy, ni como persona', h.filter((x) => JSON.stringify(x).includes('Nombre Nuevo En Otra')).map((x) => `${x.hecho} ${x.persona} ${x.autor}`), [])
+
+  // El teléfono de aviso de un cliente: ni el aparato, ni su dirección, ni sus llaves, en ningún renglón.
+  const APARATO = { endpoint: 'https://push.prueba.local/secreto', p256dh: 'llave-secreta', auth: 'otra-secreta', descripcion: 'Teléfono secreto de Ana' }
+  const registra = (tok, u, n) => rest('POST', 'push_suscripciones', tok, { ...APARATO, usuario_id: u, endpoint: `${APARATO.endpoint}/${n}` }, 'return=minimal')
+  const hastaAqui = await bd.sql('select max(id) from public.audit_logs')
+  const tel = (await alta(P1.tok, 'gen_tel')).j, telC = (await alta(x1Tok, 'gen_telc')).j, telN = await cuentaNueva('gen_teln')
+  await recupera('gen_tel', tel); await recupera('gen_telc', telC)
+  for (const [n, u] of [['gen_tel', tel], ['gen_telc', telC], ['gen_teln', telN]]) {
+    const tok = (await teclea(n)).j.access_token
+    r = await registra(tok, u, n)
+    const cambio = await rest('PATCH', `push_suscripciones?usuario_id=eq.${u}`, tok, { descripcion: 'Otro secreto de Ana' }, 'return=representation')
+    ok('siembra', `${n} registró y cambió su teléfono`, r.s < 300 && cambio.n === 1, 'sí', visto(r) + visto(cambio))
+  }
+  const delServidor = await rest('PATCH', `push_suscripciones?usuario_id=eq.${tel}`, E.SERVICIO, { fallos: 1 }, 'return=representation')
+  await haz('dar_de_baja', P1.tok, tel); await haz('dar_de_baja', x1Tok, telC)
+  // Nombrarla administradora también lo quita, y ahí quien escribe es el socio.
+  const N1 = await empresaCon('gte', { adm: 'administrador' })
+  await convierte(N1.o); const nombrada = await nombraEn(T.socio, N1.o, telN)
+  ok('siembra', 'el servidor marcó un envío y un socio nombró a quien tenía teléfono', delServidor.n === 1 && nombrada.s < 300, 'sí', visto(delServidor) + visto(nombrada))
+  const suTel = await bd.filas(`select operacion o, org_id e, coalesce(despues, antes) ->> 'usuario_id' u, antes, despues from public.audit_logs where id > ${hastaAqui} and tabla = 'push_suscripciones'`)
+  igual('base', 'cada movimiento de esos teléfonos deja su renglón', [tel, telC, telN].map((u) => suTel.filter((x) => x.u === u).map((x) => x.o).sort().join('+')), ['DELETE+INSERT+UPDATE+UPDATE', 'DELETE+INSERT+UPDATE', 'DELETE+INSERT+UPDATE'])
+  igual('base', 'qué se anota de ellos', [...new Set(suTel.flatMap((x) => [x.antes, x.despues]).filter(Boolean).flatMap(Object.keys))], ['activa', 'id', 'usuario_id'])
+  for (const p of ['socio', 'socio_2', 'socio_dev', 'consultor', 'administracion']) {
+    r = await rest('GET', `audit_logs?select=*&id=gt.${hastaAqui}&tabla=eq.push_suscripciones`, T[p])
+    ok(p, 'leer en la tabla el teléfono de un cliente', r.s === 200 && !/secret/.test(r.t), 'ni aparato, ni dirección, ni llaves', r.t.slice(0, 160))
+    ok(p, 'leer en la tabla que alguien de plataforma registró o perdió su teléfono', r.s === 200 && !r.j.some((x) => (x.despues ?? x.antes).usuario_id === tel && x.usuario_id !== null), 'nada', r.t.slice(0, 160))
+  }
+  r = await registra(T.socio, id('socio'), 'socio')
+  const delSocio = await bd.sql(`select despues ->> 'descripcion' from public.audit_logs where tabla = 'push_suscripciones' and usuario_id = '${id('socio')}' order by id desc limit 1`)
+  igual('socio', 'control: el del personal se sigue anotando completo', delSocio, APARATO.descripcion)
+  await rest('DELETE', `push_suscripciones?endpoint=eq.${encodeURIComponent(`${APARATO.endpoint}/socio`)}`, T.socio)
+
+  // Al quitar a alguien de la empresa, lo que hizo con su cuenta sigue aparte para Summit.
+  const quita = await bd.prueba(`begin; delete from public.usuarios_organizaciones where usuario_id = '${uno}'; select prueba.ve('socio', 'aal2', 'select count(*)::text from public.cuentas_de_plataforma() c where c = ''${uno}'''); rollback`)
+  igual('socio', 'cuentas_de_plataforma(): también quien ya no está en la empresa', quita.t, 1)
+
+  // ── Lo que se puede inventar en la bitácora con la llave de servicio ──
+  const nota = { tabla: 'usuarios', registro_id: uno, operacion: 'UPDATE', usuario_id: id('socio'), contexto: 'Baja de x@prueba.local (cuenta bloqueada) — por Socio' }
+  const cuest = { tabla: 'cuest_aplicaciones', registro_id: id('A:gr3'), operacion: 'UPDATE', usuario_id: id('consultor'), org_id: null, contexto: 'Cuestionarios: se cerró la aplicación' }
+  for (const [que, x] of [['la nota de una cuenta', nota], ['la de un alta', { ...nota, operacion: 'INSERT', contexto: 'Alta de x@prueba.local como consultor, con contraseña temporal — por Socio' }], ['la de una reactivación', { ...nota, contexto: 'Reactivación de x — por Socio' }], ['la de una contraseña', { ...nota, contexto: 'Contraseña temporal nueva para x — por Socio' }], ['la de los cuestionarios', cuest]]) {
+    r = await ensayo('POST', 'audit_logs', E.SERVICIO, { ...x, creado_en: '2020-01-01' })
+    ok('service_role', `control: anotar ${que}, con la hora de verdad`, r.s === 201 && !r.j[0].creado_en.startsWith('2020'), 'entra', visto(r))
+  }
+  for (const [que, x] of [['una asignación', { ...nota, tabla: 'usuarios_organizaciones', org_id: P1.o, despues: { usuario_id: uno, rol_cliente: 'administrador' } }], ['una asignación, sin empresa', { ...nota, tabla: 'usuarios_organizaciones' }], ['un corte', { ...nota, tabla: 'accesos_cortados', org_id: P1.o, despues: { levantado_en: '2026-01-01' } }], ['una conversión', { ...nota, tabla: 'organizaciones', registro_id: P1.o, despues: { tipo_servicio: 'plataforma' } }],
+    ['un hallazgo', { ...nota, tabla: 'hallazgos', org_id: id('A') }], ['un inicio de sesión', { ...nota, tabla: 'auth', operacion: 'inicio_sesion', contexto: 'Inicio de sesión' }], ['una cuenta, con empresa', { ...nota, org_id: P1.o }], ['una cuenta, con antes y después', { ...nota, antes: { activo: true }, despues: { activo: false } }], ['una cuenta, sin autor', { ...nota, usuario_id: null }],
+    ['una cuenta, a nombre de un cliente', { ...nota, usuario_id: uno }], ['una cuenta, borrada', { ...nota, operacion: 'DELETE' }], ['una cuenta, con otro motivo', { ...nota, contexto: 'Cualquier cosa — por Socio' }], ['una cuenta, sin motivo', { ...nota, contexto: null }], ['una cuenta que no es un identificador', { ...nota, registro_id: 'x' }], ['cuestionarios, con empresa', { ...cuest, org_id: id('A') }], ['cuestionarios, con otro motivo', { ...cuest, contexto: 'x' }]]) {
+    r = await ensayo('POST', 'audit_logs', E.SERVICIO, x, 'return=minimal')
+    ok('service_role', `anotar ${que}`, rechazo(r, /^La bitácora la escribe la base/), 'rechazo', visto(r))
+  }
+}
+// Entra otra vez con el segundo factor ya registrado: lo quita y pone uno nuevo.
+async function segundoFactor2(correo, u) {
+  await dios.sql(`delete from auth.mfa_factors where user_id = '${u}'`)
+  return segundoFactor((await teclea(correo)).j.access_token)
+}
+
 // ═══ Todo junto ═════════════════════════════════════════════════════════════
 // Con el mínimo de comprobaciones de cada parte: una que se quede corta no es un verde.
 const PARTES = [
   ['preparar', preparar, 300], ['leer', leer, 8000], ['escribir', escribir, 27000], ['llevarse', llevarse, 120], ['forma', forma, 14], ['funciones', funciones, 4800], ['storage', storage, 6400],
   ['ascenso', ascenso, 1200], ['bitácora', bitacora, 1100], ['soporte', soporte, 4500], ['mudanzas', mudanzas, 250], ['carreras', carreras, 13], ['corte', corte, 212], ['archivos', archivos, 330],
-  ['configuración', configuracion, 480], ['correo', correo, 530],
+  ['configuración', configuracion, 480], ['correo', correo, 530], ['recuperar', recuperar, 100], ['gente', gente, 770],
 ]
 // Para trabajar en una parte sin esperar a las demás. «preparar» va siempre.
 const SOLO = (process.env.SOLO ?? '').split(',').filter(Boolean)
@@ -2220,6 +3252,8 @@ async function principal() {
       ok('la prueba', 'esta parte corrió completa', cuenta[nombre].n >= minimo, `al menos ${minimo} comprobaciones`, String(cuenta[nombre].n))
     } catch (e) {
       ok('la prueba', 'esta parte corrió completa', false, 'sí', `se cortó: ${e?.message ?? e}`)
+      // Si se cortó dentro de una transacción, lo que sigue fallaría sin decir por qué.
+      for (const c of [bd, otra, dios]) await c.prueba('rollback')
       if (nombre === 'preparar') sigue = false
     }
     if (nombre === 'preparar' && sigue) { CORTE = +await bd.sql('select max(id) from public.audit_logs'); SELLO = await selloBitacora() }
